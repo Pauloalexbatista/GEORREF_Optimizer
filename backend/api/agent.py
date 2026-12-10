@@ -72,13 +72,26 @@ def _load_project_routes_and_fleet(project_id: int, cursor) -> tuple:
         except Exception:
             state_dict = {}
 
-    raw_routes = state_dict.get("routes_solution")
-    if raw_routes is None:
-        raw_routes = state_dict.get("clients_geocoded") or state_dict.get("clients_used")
+    def _is_non_empty(val) -> bool:
+        if val is None:
+            return False
+        if isinstance(val, pd.DataFrame):
+            return not val.empty
+        if isinstance(val, (list, dict, tuple, set, str)):
+            return len(val) > 0
+        return True
+
+    raw_routes = None
+    for candidate_key in ("routes_solution", "clients_geocoded", "clients_used"):
+        cand = state_dict.get(candidate_key)
+        if _is_non_empty(cand):
+            raw_routes = cand
+            break
+
     df_routes = (
         raw_routes.copy()
         if isinstance(raw_routes, pd.DataFrame)
-        else (pd.DataFrame(raw_routes) if raw_routes else pd.DataFrame())
+        else (pd.DataFrame(raw_routes) if _is_non_empty(raw_routes) else pd.DataFrame())
     )
 
     # Fallback para a tabela SQLite 'entregas' caso ainda não haja snapshot ou esteja vazio
@@ -141,7 +154,9 @@ def _load_project_routes_and_fleet(project_id: int, cursor) -> tuple:
             }
 
     if not fleet_cfg and state_dict:
-        raw_fleet = state_dict.get("fleet_config_used") or state_dict.get("fleet_config", {})
+        raw_fleet = state_dict.get("fleet_config_used")
+        if not _is_non_empty(raw_fleet):
+            raw_fleet = state_dict.get("fleet_config", {})
         if isinstance(raw_fleet, dict):
             fleet_cfg = raw_fleet
         elif isinstance(raw_fleet, pd.DataFrame) and not raw_fleet.empty:

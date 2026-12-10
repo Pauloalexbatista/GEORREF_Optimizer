@@ -10,6 +10,7 @@ const UnifiedGeocodingModal = dynamic(() => import("@/components/UnifiedGeocodin
 
 import DashboardLayout from "@/components/DashboardLayout";
 import EditDeliveryModal from "@/components/EditDeliveryModal";
+import ImportWizardCards, { GuidedImportSummary } from "@/components/ImportWizardCards";
 
 import { useProjects } from "@/context/ProjectContext";
 
@@ -916,114 +917,51 @@ export default function GeoreferencingPage() {
 
 
 
-  const handleMobiliarioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [guidedImportSummary, setGuidedImportSummary] = useState<GuidedImportSummary | null>(null);
 
-    const files = e.target.files;
-
+  const handleGuidedUpload = async (type: "alimentar" | "mobiliario", files: File[]) => {
     if (!files || files.length === 0 || !selectedProject) return;
 
-
-
     setLoading(true);
-
+    setGuidedImportSummary(null);
     setStep("geocoding");
-
     const formData = new FormData();
+    files.forEach((f) => formData.append("files", f));
 
-    for (let i = 0; i < files.length; i++) {
-
-      formData.append("files", files[i]);
-
-    }
-
-
+    const endpoint =
+      type === "mobiliario"
+        ? `/api/fleet/import-mobiliario/${selectedProject.id}`
+        : `/api/fleet/import-alimentar/${selectedProject.id}`;
 
     try {
-
-      const importRes = await apiRequest(`/api/fleet/import-mobiliario/${selectedProject.id}`, {
-
+      const importRes = await apiRequest(endpoint, {
         method: "POST",
-
         body: formData,
-
       });
-
-      alert(importRes.message || "Ficheiros Mobiliário importados com sucesso!");
-
-      const data = await apiRequest(`/api/geocoding/${selectedProject.id}`);
-
-      setDeliveries(data);
-
-      setStep("results");
-
-    } catch (err: any) {
-
-      alert(err.message || "Erro ao importar ficheiros Mobiliário. Verifique os ficheiros de texto tabulados.");
-
-      setStep("upload");
-
-    } finally {
-
-      setLoading(false);
-
-    }
-
-  };
-
-
-
-  const handleAlimentarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-
-    const files = e.target.files;
-
-    if (!files || files.length === 0 || !selectedProject) return;
-
-
-
-    setLoading(true);
-
-    setStep("geocoding");
-
-    const formData = new FormData();
-
-    for (let i = 0; i < files.length; i++) {
-
-      formData.append("files", files[i]);
-
-    }
-
-
-
-    try {
-
-      const importRes = await apiRequest(`/api/fleet/import-alimentar/${selectedProject.id}`, {
-
-        method: "POST",
-
-        body: formData,
-
+      setGuidedImportSummary({
+        type,
+        status: "success",
+        message: importRes.message || "Ficheiros importados com sucesso!",
+        num_warehouses: importRes.num_warehouses,
+        num_vehicles: importRes.num_vehicles,
+        num_deliveries: importRes.num_deliveries,
+        num_routes: importRes.num_routes,
       });
-
-      alert(importRes.message || "Ficheiros da Distribuição Alimentar importados com sucesso!");
-
       const data = await apiRequest(`/api/geocoding/${selectedProject.id}`);
-
       setDeliveries(data);
-
       setStep("results");
-
     } catch (err: any) {
-
-      alert(err.message || "Erro ao importar ficheiros Alimentar. Verifique os ficheiros de texto tabulados.");
-
+      setGuidedImportSummary({
+        type,
+        status: "error",
+        message:
+          err.message ||
+          `Erro ao importar ficheiros ${type === "mobiliario" ? "Mobiliário" : "Alimentar"}. Verifique os ficheiros de texto tabulados.`,
+      });
       setStep("upload");
-
     } finally {
-
       setLoading(false);
-
     }
-
   };
 
 
@@ -1465,291 +1403,16 @@ export default function GeoreferencingPage() {
 
 
         {step === "upload" && (
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto mt-6">
-
-            {/* Opção 1: Ficheiro Excel Canónico */}
-
-            <div className="border border-zinc-800 rounded-2xl p-8 text-center bg-zinc-900/40 hover:bg-zinc-900/60 transition-all flex flex-col items-center justify-between space-y-4 shadow-lg border-t-indigo-500/40">
-
-              <div className="w-12 h-12 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
-
-                <span className="text-2xl">📊</span>
-
-              </div>
-
-              <div>
-
-                <h3 className="text-sm font-bold text-white tracking-tight">Importar Ficheiro Excel Canónico</h3>
-
-                <p className="text-xs text-zinc-400 mt-1 max-w-xs mx-auto">
-
-                  Ficheiro oficial GeoRoutePlan.xlsx (9 abas) contendo armazéns, frota, regras e encomendas estruturadas.
-
-                </p>
-
-              </div>
-
-              <div className="w-full pt-2 flex flex-col items-center gap-2">
-
-                <label className="cursor-pointer w-full bg-gradient-to-r from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 text-white rounded-xl px-5 py-2.5 text-xs font-semibold shadow-md shadow-indigo-500/10 transition-all block">
-
-                  <span>{loading ? "A carregar..." : "+ Selecionar Excel (.xlsx)"}</span>
-
-                  <input
-
-                    type="file"
-
-                    accept=".xlsx,.xls,.csv"
-
-                    onChange={handleFileUpload}
-
-                    disabled={loading}
-
-                    className="hidden"
-
-                  />
-
-                </label>
-
-                <button
-
-                  type="button"
-
-                  onClick={() => handleDownloadFile("/api/fleet/template/unified", "GeoRoutePlan.xlsx")}
-
-                  className="text-[11px] text-zinc-400 hover:text-indigo-400 transition-colors flex items-center space-x-1.5 cursor-pointer mt-1"
-
-                >
-
-                  <span>📥</span>
-
-                  <span className="underline">Descarregar Modelo Excel Canónico</span>
-
-                </button>
-
-              </div>
-
-            </div>
-
-
-
-            {/* Opção 2: Ferramentas Rápidas WinRoute & Importação */}
-
-            <div className="border border-zinc-800 rounded-2xl p-7 text-center bg-zinc-900/40 hover:bg-zinc-900/60 transition-all flex flex-col items-center justify-between space-y-4 shadow-lg border-t-emerald-500/40">
-
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-
-                <span className="text-2xl">⚡</span>
-
-              </div>
-
-              <div>
-
-                <div className="flex items-center justify-center gap-2 mb-1">
-
-                  <h3 className="text-sm font-bold text-white tracking-tight">Ferramentas Rápidas WinRoute</h3>
-
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-medium">1-CLIQUE</span>
-
-                </div>
-
-                <p className="text-xs text-zinc-400 mt-1 max-w-xs mx-auto">
-
-                  Georreferencie ficheiros de clientes (.txt) ou importe os 3 ficheiros no sistema para criar rotas.
-
-                </p>
-
-              </div>
-
-
-
-              {toolResultMsg && (
-
-                <div className="w-full p-2.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-[11px] text-emerald-300 text-left whitespace-pre-line">
-
-                  {toolResultMsg}
-
-                </div>
-
-              )}
-
-
-
-              <div className="w-full pt-1 flex flex-col items-center gap-2">
-
-                {/* Botões Rápidos WinRoute */}
-
-                <div className="grid grid-cols-2 gap-2 w-full">
-
-                  <label className="cursor-pointer bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl px-3 py-2.5 text-xs font-bold shadow-md shadow-emerald-500/20 transition-all flex items-center justify-center gap-1.5 block border border-emerald-400/30 text-center">
-
-                    <span>📦</span>
-
-                    <span className="truncate">{toolLoadingType === "mobiliario" ? "A georref..." : "Mobiliário (J/K & W/X)"}</span>
-
-                    <input
-
-                      type="file"
-
-                      accept=".txt,.csv,.tsv"
-
-                      onChange={(e) => handleGeoreferenceTool(e, "mobiliario")}
-
-                      disabled={!!toolLoadingType || loading}
-
-                      className="hidden"
-
-                    />
-
-                  </label>
-
-
-
-                  <label className="cursor-pointer bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white rounded-xl px-3 py-2.5 text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 block border border-amber-400/30 text-center">
-
-                    <span>🛒</span>
-
-                    <span className="truncate">{toolLoadingType === "alimentar" ? "A georref..." : "Alimentar (AA/AB)"}</span>
-
-                    <input
-
-                      type="file"
-
-                      accept=".txt,.csv,.tsv"
-
-                      onChange={(e) => handleGeoreferenceTool(e, "alimentar")}
-
-                      disabled={!!toolLoadingType || loading}
-
-                      className="hidden"
-
-                    />
-
-                  </label>
-
-                </div>
-
-                <span className="text-[10px] text-zinc-400">
-
-                  ⚡ 1-Clique: Seleciona o ficheiro (.txt) ➔ descarrega com coordenadas e 100% das linhas preservadas
-
-                </span>
-
-
-
-                <div className="w-full flex items-center gap-2 my-0.5">
-
-                  <div className="h-[1px] bg-zinc-800 flex-1"></div>
-
-                  <span className="text-[9px] text-zinc-500 uppercase tracking-wider font-semibold">importar no sistema para rotas</span>
-
-                  <div className="h-[1px] bg-zinc-800 flex-1"></div>
-
-                </div>
-
-
-
-                {/* Importação no Sistema */}
-
-                <div className="grid grid-cols-2 gap-2 w-full">
-
-                  <label
-
-                    title="Importar os 3 ficheiros do Mobiliário: fleet, services e stores"
-
-                    className="cursor-pointer bg-zinc-850 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/70 hover:border-indigo-500/60 rounded-xl px-2 py-2 text-center shadow-md transition-all flex flex-col items-center justify-center group"
-
-                  >
-
-                    <span className="text-[11px] font-bold text-zinc-100 flex items-center justify-center gap-1">
-
-                      <span>📦</span>
-
-                      <span>{loading ? "A carregar..." : "+ Mobiliário"}</span>
-
-                    </span>
-
-                    <span className="text-[9.5px] text-zinc-400 group-hover:text-indigo-300 font-mono tracking-tight mt-0.5">
-
-                      fleet, services, stores
-
-                    </span>
-
-                    <input
-
-                      type="file"
-
-                      multiple
-
-                      accept=".txt,.csv,.tsv"
-
-                      onChange={handleMobiliarioUpload}
-
-                      disabled={loading || !!toolLoadingType}
-
-                      className="hidden"
-
-                    />
-
-                  </label>
-
-
-
-                  <label
-
-                    title="Importar os 3 ficheiros da Distribuição Alimentar: Frota, Serviços e Lojas"
-
-                    className="cursor-pointer bg-zinc-850 hover:bg-zinc-800 text-zinc-200 border border-zinc-700/70 hover:border-emerald-500/60 rounded-xl px-2 py-2 text-center shadow-md transition-all flex flex-col items-center justify-center group"
-
-                  >
-
-                    <span className="text-[11px] font-bold text-zinc-100 flex items-center justify-center gap-1">
-
-                      <span>🛒</span>
-
-                      <span>{loading ? "A carregar..." : "+ Alimentar"}</span>
-
-                    </span>
-
-                    <span className="text-[9.5px] text-zinc-400 group-hover:text-emerald-300 font-mono tracking-tight mt-0.5">
-
-                      Frota, Serviços, Lojas
-
-                    </span>
-
-                    <input
-
-                      type="file"
-
-                      multiple
-
-                      accept=".txt,.csv,.tsv"
-
-                      onChange={handleAlimentarUpload}
-
-                      disabled={loading || !!toolLoadingType}
-
-                      className="hidden"
-
-                    />
-
-                  </label>
-
-                </div>
-
-                <span className="text-[10px] text-zinc-500">
-
-                  Dica: pode selecionar os 3 ficheiros em simultâneo (Mobiliário: fleet, services, stores | Alimentar: Frota, Serviços, Lojas)
-
-                </span>
-
-              </div>
-
-            </div>
-
-          </div>
-
+          <ImportWizardCards
+            loading={loading}
+            toolLoadingType={toolLoadingType}
+            toolResultMsg={toolResultMsg}
+            importSummary={guidedImportSummary}
+            onExcelUpload={handleFileUpload}
+            onDownloadTemplate={() => handleDownloadFile("/api/fleet/template/unified", "GeoRoutePlan.xlsx")}
+            onGuidedUpload={handleGuidedUpload}
+            onGeoreferenceTool={handleGeoreferenceTool}
+          />
         )}
 
 
@@ -1777,6 +1440,41 @@ export default function GeoreferencingPage() {
         {step === "results" && (
 
           <div className="space-y-4">
+
+            {guidedImportSummary && (
+              <div
+                className={`rounded-2xl border p-4 text-xs flex flex-wrap items-center justify-between gap-3 ${
+                  guidedImportSummary.status === "success"
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200"
+                    : "border-rose-500/40 bg-rose-500/10 text-rose-200"
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="font-bold">
+                    ✅ Importação {guidedImportSummary.type === "alimentar" ? "Alimentar" : "Mobiliário"} concluída
+                  </div>
+                  <p className="opacity-90">{guidedImportSummary.message}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="px-2 py-1 rounded-lg bg-zinc-900/70 border border-zinc-700">
+                    Armazéns/Lojas: <strong>{guidedImportSummary.num_warehouses ?? 0}</strong>
+                  </span>
+                  <span className="px-2 py-1 rounded-lg bg-zinc-900/70 border border-zinc-700">
+                    Viaturas: <strong>{guidedImportSummary.num_vehicles ?? 0}</strong>
+                  </span>
+                  <span className="px-2 py-1 rounded-lg bg-zinc-900/70 border border-zinc-700">
+                    Serviços/Entregas: <strong>{guidedImportSummary.num_deliveries ?? 0}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setGuidedImportSummary(null)}
+                    className="ml-1 px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Filters Bar */}
 

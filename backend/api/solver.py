@@ -788,7 +788,7 @@ def run_solver(req: SolverRequest, current_user: UserResponse = Depends(get_curr
                 is_overtime = bool(arr_dep_m > v_end_min)
                 return (False, None, is_overloaded, is_overtime)
 
-            def _eject_stop_at(stops_arr: list, ej_idx: int):
+            def _eject_stop_at(stops_arr: list, ej_idx: int, reason: str = ""):
                 ejected = stops_arr.pop(ej_idx)
                 ej_c_idx = ejected.get("_client_idx")
                 if ej_c_idx is not None:
@@ -2644,8 +2644,16 @@ def reoptimize_selected_routes(req: ReoptimizeSelectedRoutesRequest, current_use
         if not target_routes:
             raise HTTPException(status_code=400, detail="Nenhuma rota selecionada.")
             
-        # Target vehicles from fleet
-        target_vehicles = [v for v in target_routes if v in fleet_dict]
+        # Target vehicles from fleet (including Volta 2 aliases if selected)
+        target_vehicles = []
+        for v in target_routes:
+            if v in fleet_dict:
+                target_vehicles.append(v)
+            else:
+                base_v = v.replace(" (Volta 2)", "").strip()
+                if base_v in fleet_dict:
+                    fleet_dict[v] = dict(fleet_dict[base_v])
+                    target_vehicles.append(v)
         if not target_vehicles:
             # If only "Por Distribuir" was selected or unknown names, pick active vehicles or return error
             raise HTTPException(status_code=400, detail="Selecione pelo menos 1 viatura da frota para distribuir as entregas.")
@@ -2691,10 +2699,32 @@ def reoptimize_selected_routes(req: ReoptimizeSelectedRoutesRequest, current_use
 
         dist_matrix = calculate_haversine_matrix(locations)
 
-        v_caps = [fleet_dict[v]["capacity"] for v in target_vehicles]
-        v_vol_caps = [fleet_dict[v]["capacity_volume"] for v in target_vehicles]
+        is_any_cx_project = (
+            (subset_df["Total_Cx"].sum() > 0 if "Total_Cx" in subset_df.columns else False)
+            or any((fleet_dict[v].get("cap_cx_total") or 0) > 0 for v in target_vehicles)
+        )
+        v_caps = []
+        v_vol_caps = []
+        for v in target_vehicles:
+            v_data = fleet_dict[v]
+            if is_any_cx_project and (v_data.get("cap_cx_total", 0) > 0 or v_data["capacity"] <= 500):
+                v_caps.append(float(v_data.get("cap_cx_total") or v_data["capacity"] or 100.0))
+                v_vol_caps.append(999999.0)
+            else:
+                v_caps.append(float(v_data["capacity"] or 1000.0))
+                v_vol_caps.append(float(v_data["capacity_volume"] or 10.0))
+
         loures_idx = next((idx_v for k, idx_v in warehouse_indices.items() if "loures" in k.lower()), 0)
-        v_depots = [warehouse_indices.get(str(fleet_dict[v].get("warehouse", "")).strip().lower(), loures_idx) for v in target_vehicles]
+        v_depots = []
+        for v in target_vehicles:
+            wh_v = str(fleet_dict[v].get("warehouse", "") or "").strip().lower()
+            dep_idx = warehouse_indices.get(wh_v)
+            if dep_idx is None and wh_v:
+                for k, idx_v in warehouse_indices.items():
+                    if k in wh_v or wh_v in k:
+                        dep_idx = idx_v
+                        break
+            v_depots.append(dep_idx if dep_idx is not None else loures_idx)
         v_starts = [parse_time_to_minutes(fleet_dict[v].get("start_time", "06:30"), 390) for v in target_vehicles]
         v_ends = [max(v_starts[i], parse_time_to_minutes(fleet_dict[v].get("end_time", "18:00"), 1080)) for i, v in enumerate(target_vehicles)]
         
@@ -2710,8 +2740,15 @@ def reoptimize_selected_routes(req: ReoptimizeSelectedRoutesRequest, current_use
         client_tw = [(0, 1440) for _ in range(num_warehouses)]
         for idx_row in subset_indices:
             row_s = df_canonical.loc[idx_row]
-            s_min = parse_time_to_minutes(str(row_s.get("Janela_Inicio", "")), 0)
-            e_min = parse_time_to_minutes(str(row_s.get("Janela_Fim", "")), 1440)
+            s_raw = str(row_s.get("Janela_Inicio") or row_s.get("Slot1_Inicio") or "").strip()
+            e_raw = str(row_s.get("Janela_Fim") or row_s.get("Slot1_Fim") or "").strip()
+            if (not s_raw or s_raw.lower() in ("nan", "none", "00:00")) and row_s.get("Janela_Horaria"):
+                s_min, e_min = parse_time_window_str(str(row_s.get("Janela_Horaria")))
+            else:
+                s_min = parse_time_to_minutes(s_raw, 0)
+                e_min = parse_time_to_minutes(e_raw, 1440)
+            if e_min <= s_min:
+                s_min, e_min = 0, 1440
             client_tw.append((s_min, e_min))
 
         wh_c = "Armazem" if "Armazem" in subset_df.columns else "armazem" if "armazem" in subset_df.columns else None
@@ -2762,7 +2799,7 @@ def reoptimize_selected_routes(req: ReoptimizeSelectedRoutesRequest, current_use
             rules_matrix=rules_mat,
             vehicle_max_stops=v_max_stops,
             client_service_times=service_times,
-            optimization_params={"time_limit_seconds": 5, "respect_time_windows": req.respect_time_windows},
+            optimization_params={"time_limit_seconds": 10, "respect_time_windows": req.respect_time_windows, "strategy": "min_km" if req.objective == "distance" else "zones"},
             vehicle_returns_to_depot=v_returns,
             client_cps=client_cps,
             vehicle_names=target_vehicles,

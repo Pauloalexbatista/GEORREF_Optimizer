@@ -4680,7 +4680,7 @@ export default function TacticalPage() {
 
                                 {!isPending && hasCaixas && maxCx > 0 && (
 
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-amber-300 font-mono font-bold border border-zinc-700/80 shadow-sm" title={`Capacidade Total da Viatura: ${maxCx} Caixas`}>
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 dark:bg-zinc-800 dark:text-amber-300 dark:border-zinc-700/80 font-mono font-bold shadow-sm" title={`Capacidade Total da Viatura: ${maxCx} Caixas`}>
 
                                     Cap: {maxCx} Cx
 
@@ -4714,7 +4714,7 @@ export default function TacticalPage() {
 
                               {!isPending && !isEmptyVehicle ? (
 
-                                <span className="text-emerald-400 font-bold">
+                                <span className="text-emerald-700 dark:text-emerald-400 font-bold">
 
                                   🛫 {startTimeStr} ➔ 🏁 {returnArrivalTimeStr}
 
