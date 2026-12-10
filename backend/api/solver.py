@@ -398,6 +398,16 @@ def run_solver_compare_async(req: SolverRequest, current_user: UserResponse = De
         p_min_km["dry_run"] = True
         res_min_km = run_solver(SolverRequest(project_id=req.project_id, params=p_min_km), current_user)
 
+        # Garantir coerência: se Mínimos KM teve variação heurística pior com os mesmos carros/pendentes, adota o melhor trajeto
+        c_m = res_clusters.get("efficiency_metrics", {})
+        k_m = res_min_km.get("efficiency_metrics", {})
+        if (
+            c_m.get("pending_count", 0) <= k_m.get("pending_count", 0)
+            and c_m.get("vehicles_used", 0) <= k_m.get("vehicles_used", 0)
+            and float(c_m.get("total_km", 0)) < float(k_m.get("total_km", 0))
+        ):
+            res_min_km = dict(res_clusters)
+
         return sanitize_json_data({
             "status": "success",
             "clusters": res_clusters,

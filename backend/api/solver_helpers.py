@@ -308,7 +308,7 @@ def extract_fleet_dict(fleet_config, warehouses_df=None):
                 "cap_cx_ambiente": float(row.get("cap_cx_ambiente", row.get("Cap_Cx_Ambiente", 0.0)) or 0.0),
                 "cap_cx_frio": float(row.get("cap_cx_frio", row.get("Cap_Cx_Frio", 0.0)) or 0.0),
                 "cap_cx_congelado": float(row.get("cap_cx_congelado", row.get("Cap_Cx_Congelado", 0.0)) or 0.0),
-                "cost_per_km": float(row.get("Custo_KM", 0.65)),
+                "cost_per_km": float(row.get("Custo_KM", 0.0) or 0.0),
                 "speed": float(row.get("Velocidade_Media", 50.0)),
                 "start_time": str(row.get("Hora_Inicio_Turno", row.get("Horario_Inicio", "08:00:00"))),
                 "end_time": str(row.get("Hora_Fim_Turno", row.get("Horario_Fim", "18:00:00"))),
@@ -329,7 +329,7 @@ def extract_fleet_dict(fleet_config, warehouses_df=None):
                     "cap_cx_ambiente": float(v_v.get("cap_cx_ambiente", v_v.get("Cap_Cx_Ambiente", 0.0)) or 0.0),
                     "cap_cx_frio": float(v_v.get("cap_cx_frio", v_v.get("Cap_Cx_Frio", 0.0)) or 0.0),
                     "cap_cx_congelado": float(v_v.get("cap_cx_congelado", v_v.get("Cap_Cx_Congelado", 0.0)) or 0.0),
-                    "cost_per_km": float(v_v.get("cost_per_km", v_v.get("custo_km", 0.65))),
+                    "cost_per_km": float(v_v.get("cost_per_km", v_v.get("custo_km", 0.0)) or 0.0),
                     "speed": float(v_v.get("speed", v_v.get("velocidade_media", 50.0))),
                     "start_time": str(v_v.get("start_time", v_v.get("horario_inicio", "08:00:00"))),
                     "end_time": str(v_v.get("end_time", v_v.get("horario_fim", "18:00:00"))),
@@ -348,7 +348,7 @@ def extract_fleet_dict(fleet_config, warehouses_df=None):
                     "cap_cx_ambiente": float(getattr(v_v, "cap_cx_ambiente", 0.0) or 0.0),
                     "cap_cx_frio": float(getattr(v_v, "cap_cx_frio", 0.0) or 0.0),
                     "cap_cx_congelado": float(getattr(v_v, "cap_cx_congelado", 0.0) or 0.0),
-                    "cost_per_km": float(getattr(v_v, "custo_km", 0.65)),
+                    "cost_per_km": float(getattr(v_v, "custo_km", 0.0) or 0.0),
                     "speed": float(getattr(v_v, "velocidade_media", 50.0)),
                     "start_time": str(getattr(v_v, "horario_inicio", "08:00:00")),
                     "end_time": str(getattr(v_v, "horario_fim", "18:00:00")),
@@ -497,7 +497,7 @@ def compute_plan_efficiency_metrics(
 
         cost_km = float(v_cfg.get("cost_per_km") or 0.0)
         cost_hr = float(v_cfg.get("cost_per_hour") or 0.0)
-        if (cost_km > 0 and abs(cost_km - 0.65) > 1e-6) or cost_hr > 0:
+        if cost_km > 0 or cost_hr > 0:
             has_explicit_costs = True
         route_cost = round(route_km * cost_km + (dur_min / 60.0) * cost_hr, 2)
 

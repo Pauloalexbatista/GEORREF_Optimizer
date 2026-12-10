@@ -207,13 +207,13 @@ async def import_mobiliario_files(
             v_obj = FleetVehicle(
                 capacidade_kg=v_kg,
                 capacidade_vol=v_vol,
-                custo_km=0.65,
+                custo_km=0.0,
                 velocidade_media=50.0,
                 horario_inicio=v_start,
                 horario_fim=v_end,
                 armazem=wh_name
             )
-            v_obj.custo_hora = 12.50
+            v_obj.custo_hora = 0.0
             v_obj.max_entregas = v_max
             v_obj.regras = v_rules
             v_obj.motorista_nome = d_name
@@ -232,7 +232,7 @@ async def import_mobiliario_files(
                 "veiculo": v_name,
                 "capacidade_kg": v_kg,
                 "capacidade_volume": v_vol,
-                "custo_km": 0.65,
+                "custo_km": 0.0,
                 "velocidade_media": 50.0,
                 "horario_inicio": v_start,
                 "horario_fim": v_end,
@@ -748,13 +748,13 @@ async def import_alimentar_files(
             v_obj = FleetVehicle(
                 capacidade_kg=v_kg,
                 capacidade_vol=v_vol,
-                custo_km=0.65,
+                custo_km=0.0,
                 velocidade_media=50.0,
                 horario_inicio=v_start[:5],
                 horario_fim=v_end[:5],
                 armazem=target_wh
             )
-            v_obj.custo_hora = 12.50
+            v_obj.custo_hora = 0.0
             v_obj.max_entregas = 30
             v_obj.regras = v_rules
             v_obj.motorista_nome = d_name
@@ -773,7 +773,7 @@ async def import_alimentar_files(
                 "veiculo": v_name,
                 "capacidade_kg": v_kg,
                 "capacidade_volume": v_vol,
-                "custo_km": 0.65,
+                "custo_km": 0.0,
                 "velocidade_media": 50.0,
                 "horario_inicio": v_start[:5],
                 "horario_fim": v_end[:5],
@@ -1099,13 +1099,13 @@ async def import_fleet_file_only(
                     v_obj = FleetVehicle(
                         capacidade_kg=v_kg,
                         capacidade_vol=v_vol,
-                        custo_km=0.65,
+                        custo_km=0.0,
                         velocidade_media=50.0,
                         horario_inicio=v_start[:5],
                         horario_fim=v_end[:5],
                         armazem=target_wh
                     )
-                    v_obj.custo_hora = 12.50
+                    v_obj.custo_hora = 0.0
                     v_obj.max_entregas = 30
                     v_obj.regras = v_rules
                     v_obj.motorista_nome = d_name
@@ -1119,7 +1119,7 @@ async def import_fleet_file_only(
                         "veiculo": v_name,
                         "capacidade_kg": v_kg,
                         "capacidade_volume": v_vol,
-                        "custo_km": 0.65,
+                        "custo_km": 0.0,
                         "velocidade_media": 50.0,
                         "horario_inicio": v_start[:5],
                         "horario_fim": v_end[:5],
@@ -1171,13 +1171,13 @@ async def import_fleet_file_only(
                     v_obj = FleetVehicle(
                         capacidade_kg=v_kg,
                         capacidade_vol=v_vol,
-                        custo_km=0.65,
+                        custo_km=0.0,
                         velocidade_media=50.0,
                         horario_inicio=v_start[:5],
                         horario_fim=v_end[:5],
                         armazem=target_wh
                     )
-                    v_obj.custo_hora = 12.50
+                    v_obj.custo_hora = 0.0
                     v_obj.max_entregas = v_max
                     v_obj.regras = v_rules
                     v_obj.motorista_nome = d_name
@@ -1190,7 +1190,7 @@ async def import_fleet_file_only(
                         "veiculo": v_name,
                         "capacidade_kg": v_kg,
                         "capacidade_volume": v_vol,
-                        "custo_km": 0.65,
+                        "custo_km": 0.0,
                         "velocidade_media": 50.0,
                         "horario_inicio": v_start[:5],
                         "horario_fim": v_end[:5],

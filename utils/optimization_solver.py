@@ -272,7 +272,7 @@ class AdvancedRouteOptimizer:
         for v in range(num_vehicles):
             v_depot = starts[v] if v < len(starts) else 0
             v_cost_km = float(vehicle_costs_per_km[v]) if (vehicle_costs_per_km and v < len(vehicle_costs_per_km) and vehicle_costs_per_km[v]) else 0.65
-            cost_mult = max(0.3, min(3.0, round(v_cost_km / 0.65, 2)))
+            cost_mult = max(0.3, min(3.0, round(v_cost_km / 0.65, 2))) if v_cost_km > 0 else 1.0
             cache_key = (v_depot, cost_mult)
 
             if cache_key not in arc_cb_cache:

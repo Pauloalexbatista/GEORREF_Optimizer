@@ -122,8 +122,8 @@ class VehicleItem(BaseModel):
     velocidade_media: Optional[float] = 50.0
     horario_inicio: Optional[str] = "08:00:00"
     horario_fim: Optional[str] = "18:00:00"
-    custo_km: Optional[float] = 0.65
-    custo_hora: Optional[float] = 12.50
+    custo_km: Optional[float] = 0.0
+    custo_hora: Optional[float] = 0.0
     max_entregas: Optional[int] = 30
     regras: Optional[str] = ""
     motorista_nome: Optional[str] = ""
