@@ -132,6 +132,9 @@ export default function TacticalPage() {
   const handleCompareStrategies = async () => {
     if (!selectedProject) return;
     setPlanningModalOpen(false);
+    setCompareClusters(null);
+    setCompareMinKm(null);
+    setCompareModalOpen(true);
     setComparingStrategies(true);
     setSolving(true);
     setSolvingSeconds(0);
@@ -149,8 +152,8 @@ export default function TacticalPage() {
       });
       setCompareClusters(res.clusters);
       setCompareMinKm(res.min_km);
-      setCompareModalOpen(true);
     } catch (err: any) {
+      setCompareModalOpen(false);
       alert(err.message || "Erro ao comparar estratégias.");
     } finally {
       clearInterval(timer);
@@ -4845,12 +4848,12 @@ export default function TacticalPage() {
                                         effInfo.utilizationPct >= 75
                                           ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60"
                                           : effInfo.utilizationPct >= 40
-                                          ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60"
-                                          : "bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700/60"
+                                          ? "bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-700/60"
+                                          : "bg-slate-100 text-slate-700 border-slate-300 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700"
                                       }`}
                                       title={`Aproveitamento pelo Gargalo (${effInfo.bottleneck}): Carga ${effInfo.loadPct}% | Tempo ${effInfo.timePct}% | Paragens ${effInfo.stopsPct}% | ${effInfo.kmPerStop} km/ent. | ${effInfo.stopsPerHour} ent./h${effInfo.hasExplicitCost ? ` | Custo est.: ${effInfo.estimatedCostEur.toFixed(2)} €` : ""}`}
                                     >
-                                      {effInfo.utilizationPct >= 75 ? "🟢" : effInfo.utilizationPct >= 40 ? "🟡" : "🔴"} {effInfo.utilizationPct}% · {effInfo.bottleneck}
+                                      {effInfo.utilizationPct}% · {effInfo.bottleneck}
                                     </span>
                                   )}
                                 </div>
@@ -6844,6 +6847,8 @@ export default function TacticalPage() {
 
         <StrategyComparisonModal
           isOpen={compareModalOpen}
+          loading={comparingStrategies}
+          elapsedSec={solvingSeconds}
           applying={applyingComparison}
           clustersResult={compareClusters}
           minKmResult={compareMinKm}

@@ -22,6 +22,8 @@ export interface ComparisonSide {
 
 interface StrategyComparisonModalProps {
   isOpen: boolean;
+  loading?: boolean;
+  elapsedSec?: number;
   applying: boolean;
   clustersResult: ComparisonSide | null;
   minKmResult: ComparisonSide | null;
@@ -37,13 +39,39 @@ function formatDurationHm(totalMin: number): string {
 
 export default function StrategyComparisonModal({
   isOpen,
+  loading = false,
+  elapsedSec = 0,
   applying,
   clustersResult,
   minKmResult,
   onClose,
   onApply,
 }: StrategyComparisonModalProps) {
-  if (!isOpen || !clustersResult || !minKmResult) return null;
+  if (!isOpen) return null;
+
+  if (loading || !clustersResult || !minKmResult) {
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+    const timeStr = `${mins}m ${secs < 10 ? "0" : ""}${secs}s`;
+    return (
+      <div className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-md shadow-2xl p-6 text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-full border-4 border-indigo-200 dark:border-indigo-900 border-t-indigo-600 animate-spin" />
+          <div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+              ⚖️ A Comparar Estratégias
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1">
+              A calcular <strong>Zonas Geográficas</strong> e <strong>Mínimos KM</strong> para apresentar o comparativo...
+            </p>
+          </div>
+          <div className="font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-xl py-2 px-4 inline-block">
+            Tempo decorrido: {timeStr}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const cM = clustersResult.efficiency_metrics;
   const kM = minKmResult.efficiency_metrics;

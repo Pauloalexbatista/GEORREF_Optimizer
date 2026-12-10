@@ -1503,7 +1503,7 @@ def run_solver(req: SolverRequest, current_user: UserResponse = Depends(get_curr
             
         # 8. Save snapshot with optimized solution and sync to SQLite entregas table (unless dry_run)
         dry_run = bool(req.params.get("dry_run", False))
-        eff_metrics = compute_plan_efficiency_metrics(routes_list, fleet_dict)
+        eff_metrics = compute_plan_efficiency_metrics(routes_list, fleet_dict, warehouses_df)
 
         if not dry_run:
             df_routes = pd.DataFrame(routes_list)

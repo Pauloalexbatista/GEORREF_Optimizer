@@ -418,10 +418,14 @@ class ApplySolutionRequest(BaseModel):
     params: Dict[str, Any] = {}
 
 
-def compute_plan_efficiency_metrics(routes_list: List[Dict[str, Any]], fleet_dict: Dict[str, Any]) -> Dict[str, Any]:
+def compute_plan_efficiency_metrics(
+    routes_list: List[Dict[str, Any]],
+    fleet_dict: Dict[str, Any],
+    warehouses_df: Any = None,
+) -> Dict[str, Any]:
     """
     Calcula métricas de aproveitamento real pelo gargalo (Carga, Tempo de Turno, Paragens)
-    e custos operacionais opcionais (apenas quando configurados na frota).
+    e custos operacionais opcionais (apenas quando configurados explicitamente na frota).
     """
     by_route: Dict[str, List[Dict[str, Any]]] = {}
     pending_count = 0
@@ -455,6 +459,16 @@ def compute_plan_efficiency_metrics(routes_list: List[Dict[str, Any]], fleet_dic
         shift_dur_min = max(60, shift_end - shift_start)
 
         route_km = max((float(s.get("Dist_Acum") or 0.0) for s in stops), default=0.0)
+        reg_val = str(v_cfg.get("regresso_armazem", "Sim")).strip().lower()
+        returns_to_depot = reg_val not in ("não", "nao", "false", "0", "no")
+        if returns_to_depot and stops and warehouses_df is not None:
+            wh_name = str(v_cfg.get("warehouse") or stops[0].get("Armazem") or "")
+            d_lat, d_lon = get_depot_coords(warehouses_df, wh_name)
+            last_s = stops[-1]
+            l_lat = float(last_s.get("Latitude") or 0.0)
+            l_lon = float(last_s.get("Longitude") or 0.0)
+            if l_lat != 0 and l_lon != 0 and d_lat != 0 and d_lon != 0:
+                route_km += _river_haversine(l_lat, l_lon, d_lat, d_lon) * 1.30
         dep_min = parse_time_to_minutes(str(stops[0].get("Hora_Partida_Armazem") or ""), shift_start)
         last_sa = parse_time_to_minutes(str(stops[-1].get("Saida") or ""), dep_min)
         ret_min = parse_time_to_minutes(str(stops[-1].get("Hora_Regresso_Armazem") or ""), last_sa)
@@ -483,7 +497,7 @@ def compute_plan_efficiency_metrics(routes_list: List[Dict[str, Any]], fleet_dic
 
         cost_km = float(v_cfg.get("cost_per_km") or 0.0)
         cost_hr = float(v_cfg.get("cost_per_hour") or 0.0)
-        if cost_km > 0 or cost_hr > 0:
+        if (cost_km > 0 and abs(cost_km - 0.65) > 1e-6) or cost_hr > 0:
             has_explicit_costs = True
         route_cost = round(route_km * cost_km + (dur_min / 60.0) * cost_hr, 2)
 
