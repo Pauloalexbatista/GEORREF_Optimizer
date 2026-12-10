@@ -1658,7 +1658,7 @@ export default function GeoreferencingPage() {
 
             {deliveries.some(d => Number(d.peso_kg) === 0 || Number(d.volume_m3) === 0) && (
 
-              <div className="p-3 bg-orange-500/10 border border-orange-500/25 rounded-2xl flex items-center justify-between text-xs text-orange-300">
+              <div className="p-3 bg-amber-50 border border-amber-300 rounded-2xl flex items-center justify-between text-xs text-amber-900 dark:bg-orange-500/10 dark:border-orange-500/25 dark:text-orange-300">
 
                 <div className="flex items-center space-x-2.5">
 
@@ -1680,7 +1680,7 @@ export default function GeoreferencingPage() {
 
                     onClick={() => setStatusFilter("zero_load")}
 
-                    className="px-2.5 py-1 bg-orange-500/20 hover:bg-orange-500/30 text-orange-200 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ml-3"
+                    className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white dark:bg-orange-500/20 dark:hover:bg-orange-500/30 dark:text-orange-200 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ml-3"
 
                   >
 

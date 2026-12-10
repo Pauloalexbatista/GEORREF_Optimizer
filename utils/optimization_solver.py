@@ -1585,6 +1585,82 @@ class AdvancedRouteOptimizer:
                         lns_improved = True
                         break
 
+        # Phase 4.5: Dissolução de Micro-Rotas (1-3 paragens) por múltiplas viaturas + 1-step ejection
+        # Permite partir as paragens de uma micro-rota por 2 ou mais carros diferentes com 0 erros.
+        micro_changed = True
+        while micro_changed and (time.time() - t_post_start) < (MAX_POST_SEC + 4.0):
+            micro_changed = False
+            micro_donors = [
+                v for v in range(num_vehicles)
+                if 0 < len(routes[v]) <= 3 and v not in linked_v_set
+            ]
+            micro_donors.sort(key=lambda v: len(routes[v]))
+            active_targets = [v for v in range(num_vehicles) if len(routes[v]) > 0]
+
+            for donor_v in micro_donors:
+                donor_stops = list(routes[donor_v])
+                if any(n in pair_from_to or n in pair_to_from for n in donor_stops):
+                    continue
+                test_r = {v: list(routes[v]) for v in range(num_vehicles)}
+                test_r[donor_v] = []
+                all_ok = True
+
+                for node_u in donor_stops:
+                    # 1) Inserção direta na melhor viatura ativa
+                    best_tv = None
+                    best_seq = None
+                    best_add = float("inf")
+                    for tv in active_targets:
+                        if tv == donor_v or depot_indices[tv] != depot_indices[donor_v]:
+                            continue
+                        ok_i, add_d, seq_i = _try_insert_unit(tv, test_r[tv], [node_u], test_r, polish=True)
+                        if ok_i and add_d < best_add:
+                            best_add = add_d
+                            best_tv = tv
+                            best_seq = seq_i
+                    if best_tv is not None and best_seq is not None:
+                        test_r[best_tv] = best_seq
+                        continue
+
+                    # 2) Ejeção 1-step: mover 1 paragem w de tv para ov para abrir vaga para node_u em tv
+                    rescued = False
+                    for tv in active_targets:
+                        if tv == donor_v or depot_indices[tv] != depot_indices[donor_v]:
+                            continue
+                        for w_idx, w_node in enumerate(list(test_r[tv])):
+                            if w_node in pair_from_to or w_node in pair_to_from:
+                                continue
+                            reduced_tv = test_r[tv][:w_idx] + test_r[tv][w_idx + 1:]
+                            prev_tv = test_r[tv]
+                            test_r[tv] = reduced_tv
+                            ok_u, _, seq_u = _try_insert_unit(tv, reduced_tv, [node_u], test_r, polish=True)
+                            if not ok_u or seq_u is None:
+                                test_r[tv] = prev_tv
+                                continue
+                            test_r[tv] = seq_u
+                            for ov in active_targets:
+                                if ov == donor_v or ov == tv or depot_indices[ov] != depot_indices[tv]:
+                                    continue
+                                ok_w, _, seq_w = _try_insert_unit(ov, test_r[ov], [w_node], test_r, polish=True)
+                                if ok_w and seq_w is not None:
+                                    test_r[ov] = seq_w
+                                    rescued = True
+                                    break
+                            if rescued:
+                                break
+                            test_r[tv] = prev_tv
+                        if rescued:
+                            break
+                    if not rescued:
+                        all_ok = False
+                        break
+
+                if all_ok:
+                    for v_k, v_st in test_r.items():
+                        routes[v_k] = v_st
+                    micro_changed = True
+                    break
+
         # Final 2-Opt + Or-Opt Polish on all active routes
         final_state = {v: list(routes[v]) for v in range(num_vehicles)}
         for v in range(num_vehicles):

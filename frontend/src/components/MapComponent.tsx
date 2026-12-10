@@ -1887,10 +1887,10 @@ export default function MapComponent({
   }
 
   return (
-    <div className="w-full h-full rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl relative z-10">
+    <div className="w-full h-full rounded-2xl overflow-hidden border border-zinc-800 shadow-2xl relative z-10 flex flex-col">
       
-      {/* TOP ATTACHED CONTROL BAR (GLUED TO TOP EDGE) */}
-      <div className="absolute top-0 left-0 right-0 z-[1001] w-full bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 shadow-md pointer-events-auto flex flex-wrap items-center justify-between gap-2">
+      {/* TOP ATTACHED CONTROL BAR */}
+      <div className="relative z-[1001] shrink-0 w-full bg-white dark:bg-zinc-950 px-3 py-1.5 border-b border-zinc-200 dark:border-zinc-800 shadow-md pointer-events-auto flex flex-wrap items-center justify-between gap-2">
           
           {/* Left: Search input, Warehouse dropdown & Status pills */}
           <div className="flex items-center flex-wrap gap-2">
@@ -2057,10 +2057,11 @@ export default function MapComponent({
           </div>
         </div>
 
+      <div className="relative flex-1 min-h-0 w-full">
       {/* LEFT-SIDE VERTICAL VEHICLE ROUTES PANEL / TABLE */}
-      <div className="absolute left-3 top-14 bottom-4 z-[1000] pointer-events-none flex flex-col justify-start">
+      <div className="absolute left-3 top-3 bottom-3 z-[1000] pointer-events-none flex flex-col justify-start">
         {isRoutesPanelOpen ? (
-          <div className="pointer-events-auto w-84 sm:w-96 md:w-[410px] max-h-[calc(100vh-130px)] flex flex-col bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden transition-all duration-200">
+          <div className="pointer-events-auto w-84 sm:w-96 md:w-[410px] max-h-full flex flex-col bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
             {/* Panel Header */}
             <div className="px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/90 flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -3000,7 +3001,7 @@ export default function MapComponent({
       {/* FLOATING BOTTOM-RIGHT TIME SLOT GEOMETRIC LEGEND (Apenas slots reais da distribuição) */}
       {(dynamicTimeSlots.legendSlots.length > 0 || dynamicTimeSlots.hasAnyWindow) && (
         <div className="absolute bottom-6 right-3 z-[1000] pointer-events-auto">
-          <div className="bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xl overflow-hidden transition-all duration-200 min-w-[210px] max-w-[280px]">
+          <div className="bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-xl overflow-hidden min-w-[210px] max-w-[280px]">
             <button
               type="button"
               onClick={() => setIsLegendOpen(!isLegendOpen)}
@@ -3206,6 +3207,7 @@ export default function MapComponent({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
