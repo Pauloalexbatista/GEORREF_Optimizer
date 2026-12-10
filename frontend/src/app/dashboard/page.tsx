@@ -52,12 +52,12 @@ export default function DashboardPage() {
   return (
     <DashboardLayout>
       <div className="space-y-8 max-w-5xl">
-        <div className="bg-gradient-to-r from-zinc-900 to-zinc-900/40 border border-zinc-800 rounded-2xl p-8 relative overflow-hidden">
+        <div className="bg-white dark:bg-gradient-to-r dark:from-zinc-900 dark:to-zinc-900/40 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-8 relative overflow-hidden shadow-xs">
           <div className="absolute top-[-40%] right-[-10%] w-[40%] h-[120%] rounded-full bg-indigo-500/5 blur-[80px] pointer-events-none" />
-          <h1 className="text-2xl font-bold text-zinc-50">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-zinc-50">
             {t.dashboardHome.welcomeTitle}
           </h1>
-          <p className="text-zinc-300 text-sm mt-2 max-w-xl">
+          <p className="text-slate-600 dark:text-zinc-300 text-sm mt-2 max-w-xl">
             {t.dashboardHome.welcomeDesc}
           </p>
         </div>

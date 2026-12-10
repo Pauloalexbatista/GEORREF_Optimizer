@@ -3460,17 +3460,17 @@ export default function TacticalPage() {
 
                 {/* Resumo de Escopo Operacional */}
 
-                <div className="bg-zinc-950/70 border border-zinc-800/80 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="bg-slate-100 dark:bg-zinc-950/80 border border-slate-200 dark:border-zinc-800/80 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-2">
 
                   <div>
 
-                    <span className="text-[10px] uppercase font-bold tracking-wider text-zinc-400 block">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-slate-600 dark:text-zinc-400 block">
 
                       Âmbito do Planeamento
 
                     </span>
 
-                    <span className="text-sm font-bold text-zinc-100 flex items-center gap-1.5 mt-0.5">
+                    <span className="text-sm font-bold text-slate-900 dark:text-zinc-100 flex items-center gap-1.5 mt-0.5">
 
                       <span>🏬</span>
 
@@ -3482,13 +3482,13 @@ export default function TacticalPage() {
 
                   <div className="flex items-center gap-2">
 
-                    <span className="font-mono text-[11px] bg-zinc-850 text-indigo-300 border border-indigo-500/30 px-2.5 py-1 rounded-lg">
+                    <span className="font-mono text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-zinc-850 dark:text-indigo-300 dark:border-indigo-500/30 px-2.5 py-1 rounded-lg">
 
                       {globalKpis.pendingCount > 0 ? `${globalKpis.pendingCount} pendentes` : `${globalKpis.totalDeliveries} paragens`}
 
                     </span>
 
-                    <span className="font-mono text-[11px] bg-zinc-850 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
+                    <span className="font-mono text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-zinc-850 dark:text-emerald-300 dark:border-emerald-500/30 px-2.5 py-1 rounded-lg">
 
                       {globalKpis.totalVehiclesCount} viaturas disponíveis
 
@@ -3624,11 +3624,11 @@ export default function TacticalPage() {
 
                 {/* 3. Tempo de Cálculo Adaptativo (Sem Botões Artificiais) */}
 
-                <div className="space-y-2 bg-indigo-950/30 p-3 rounded-xl border border-indigo-500/30">
+                <div className="space-y-2 bg-indigo-50/80 dark:bg-indigo-950/30 p-3 rounded-xl border border-indigo-200 dark:border-indigo-500/30">
 
                   <div className="flex items-center justify-between">
 
-                    <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider flex items-center space-x-1.5">
+                    <span className="text-[10px] font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider flex items-center space-x-1.5">
 
                       <span>⏱️</span>
 
@@ -3636,7 +3636,7 @@ export default function TacticalPage() {
 
                     </span>
 
-                    <span className="text-[10px] font-mono text-emerald-400 font-bold bg-emerald-950/70 border border-emerald-500/40 px-2 py-0.5 rounded">
+                    <span className="text-[10px] font-mono font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 dark:bg-emerald-950/70 dark:text-emerald-400 dark:border-emerald-500/40 px-2 py-0.5 rounded">
 
                       Até ~{Math.max(1, Math.round(targetSolveTotalSec / 60))} min para esta carga
 
@@ -3728,7 +3728,7 @@ export default function TacticalPage() {
 
                       disabled={reorderingAll || solving}
 
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-850 hover:bg-zinc-800 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center space-x-1.5 cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 dark:text-indigo-300 dark:border-indigo-500/30 transition-colors flex items-center space-x-1.5 cursor-pointer"
 
                       title="Manter as viaturas atuais e apenas reordenar sequências pelo menor trajeto"
 

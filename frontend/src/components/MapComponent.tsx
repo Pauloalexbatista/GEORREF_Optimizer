@@ -2469,18 +2469,27 @@ export default function MapComponent({
                     {/* Col 11-12: KM estimados e Horário (com alerta vermelho se regresso > horario_fim) */}
                     <div className="col-span-2 text-right">
                       {m.isOverTime ? (
-                        <span
-                          className="px-1 py-0.5 rounded text-[9.5px] font-mono font-black bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/60 animate-pulse block truncate"
+                        <div
+                          className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/60 animate-pulse leading-tight"
                           title={`⚠️ Horário de fim ultrapassado: regresso previsto às ${m.returnArrivalTime} > fim às ${m.shiftEndTime}`}
                         >
-                          {m.returnArrivalTime}
-                        </span>
+                          <div>{Math.round(m.totalRouteKm)}k</div>
+                          <div>{m.returnArrivalTime}</div>
+                        </div>
+                      ) : m.count > 0 ? (
+                        <div
+                          className={`font-mono text-[9.5px] leading-tight ${
+                            isRouteActive ? "text-indigo-100 font-semibold" : "text-zinc-700 dark:text-zinc-300"
+                          }`}
+                          title={`${m.totalRouteKm} km · ${m.startTime} → ${m.returnArrivalTime}`}
+                        >
+                          <div>{Math.round(m.totalRouteKm)}k</div>
+                          <div className={isRouteActive ? "text-emerald-200 font-bold" : "text-emerald-700 dark:text-emerald-400 font-bold"}>
+                            {m.returnArrivalTime}
+                          </div>
+                        </div>
                       ) : (
-                        <span className={`font-mono text-[9.5px] block truncate ${
-                          isRouteActive ? "text-indigo-100 font-semibold" : "text-zinc-500 dark:text-zinc-400"
-                        }`} title={m.count > 0 ? `${m.totalRouteKm} km · ${m.startTime} → ${m.returnArrivalTime}` : "Sem entregas"}>
-                          {m.count > 0 ? (m.totalRouteKm > 0 ? `${Math.round(m.totalRouteKm)}k` : m.returnArrivalTime) : "—"}
-                        </span>
+                        <span className="font-mono text-[9.5px] text-zinc-400">—</span>
                       )}
                     </div>
                   </div>
