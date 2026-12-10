@@ -9,6 +9,10 @@ export interface EfficiencyMetrics {
   total_km: number;
   total_duration_min: number;
   avg_utilization_pct: number;
+  avg_load_pct?: number;
+  avg_time_pct?: number;
+  avg_stops_pct?: number;
+  dominant_bottleneck?: string;
   underutilized_count: number;
   has_costs: boolean;
   total_cost_eur: number;
@@ -81,6 +85,8 @@ export default function StrategyComparisonModal({
     label: string;
     clustersVal: string;
     minKmVal: string;
+    clustersSub?: string;
+    minKmSub?: string;
     winner: "clusters" | "min_km" | "tie";
   }[] = [
     {
@@ -128,9 +134,17 @@ export default function StrategyComparisonModal({
           : "tie",
     },
     {
-      label: "Aproveitamento Médio (Gargalo)",
-      clustersVal: `${cM.avg_utilization_pct.toFixed(1)}%`,
-      minKmVal: `${kM.avg_utilization_pct.toFixed(1)}%`,
+      label: "Aproveitamento Médio (Fator Limitante)",
+      clustersVal: `${cM.avg_utilization_pct.toFixed(1)}%${cM.dominant_bottleneck ? ` (${cM.dominant_bottleneck})` : ""}`,
+      minKmVal: `${kM.avg_utilization_pct.toFixed(1)}%${kM.dominant_bottleneck ? ` (${kM.dominant_bottleneck})` : ""}`,
+      clustersSub:
+        cM.avg_load_pct !== undefined
+          ? `Carga ${cM.avg_load_pct.toFixed(0)}% · Tempo ${cM.avg_time_pct?.toFixed(0)}% · Par. ${cM.avg_stops_pct?.toFixed(0)}%`
+          : undefined,
+      minKmSub:
+        kM.avg_load_pct !== undefined
+          ? `Carga ${kM.avg_load_pct.toFixed(0)}% · Tempo ${kM.avg_time_pct?.toFixed(0)}% · Par. ${kM.avg_stops_pct?.toFixed(0)}%`
+          : undefined,
       winner:
         cM.avg_utilization_pct > kM.avg_utilization_pct
           ? "clusters"
@@ -142,9 +156,9 @@ export default function StrategyComparisonModal({
 
   if (showCosts) {
     rows.push({
-      label: "Custo Estimado (€ / Ent.)",
-      clustersVal: `${cM.total_cost_eur.toFixed(2)} € (${cM.cost_per_delivery_eur.toFixed(2)} €)`,
-      minKmVal: `${kM.total_cost_eur.toFixed(2)} € (${kM.cost_per_delivery_eur.toFixed(2)} €)`,
+      label: "Custo Estimado (Total / Entrega)",
+      clustersVal: `${cM.total_cost_eur.toFixed(2)} € (${cM.cost_per_delivery_eur.toFixed(2)} €/ent.)`,
+      minKmVal: `${kM.total_cost_eur.toFixed(2)} € (${kM.cost_per_delivery_eur.toFixed(2)} €/ent.)`,
       winner:
         cM.total_cost_eur < kM.total_cost_eur
           ? "clusters"
@@ -202,7 +216,12 @@ export default function StrategyComparisonModal({
                         : "text-slate-900 dark:text-zinc-100"
                     }`}
                   >
-                    {r.clustersVal} {r.winner === "clusters" && "★"}
+                    <div>{r.clustersVal} {r.winner === "clusters" && "★"}</div>
+                    {r.clustersSub && (
+                      <div className="text-[10px] font-sans font-normal text-slate-500 dark:text-zinc-400 mt-0.5">
+                        {r.clustersSub}
+                      </div>
+                    )}
                   </td>
                   <td
                     className={`py-3 text-center font-mono font-bold ${
@@ -211,7 +230,12 @@ export default function StrategyComparisonModal({
                         : "text-slate-900 dark:text-zinc-100"
                     }`}
                   >
-                    {r.minKmVal} {r.winner === "min_km" && "★"}
+                    <div>{r.minKmVal} {r.winner === "min_km" && "★"}</div>
+                    {r.minKmSub && (
+                      <div className="text-[10px] font-sans font-normal text-slate-500 dark:text-zinc-400 mt-0.5">
+                        {r.minKmSub}
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -520,6 +520,15 @@ def compute_plan_efficiency_metrics(
         }
 
     avg_util = round(sum(util_values) / len(util_values), 1) if util_values else 0.0
+    n_used = len(per_vehicle)
+    avg_load = round(sum(v["load_pct"] for v in per_vehicle.values()) / n_used, 1) if n_used else 0.0
+    avg_time = round(sum(v["time_pct"] for v in per_vehicle.values()) / n_used, 1) if n_used else 0.0
+    avg_stops = round(sum(v["stops_pct"] for v in per_vehicle.values()) / n_used, 1) if n_used else 0.0
+    dominant_bottleneck = max(
+        [("Carga", avg_load), ("Tempo", avg_time), ("Paragens", avg_stops)],
+        key=lambda x: x[1],
+    )[0] if n_used else "—"
+
     return {
         "vehicles_used": len(by_route),
         "assigned_count": assigned_count,
@@ -527,6 +536,10 @@ def compute_plan_efficiency_metrics(
         "total_km": round(total_km, 1),
         "total_duration_min": total_duration_min,
         "avg_utilization_pct": avg_util,
+        "avg_load_pct": avg_load,
+        "avg_time_pct": avg_time,
+        "avg_stops_pct": avg_stops,
+        "dominant_bottleneck": dominant_bottleneck,
         "underutilized_count": underutilized_count,
         "has_costs": has_explicit_costs and total_cost_eur > 0,
         "total_cost_eur": round(total_cost_eur, 2),
