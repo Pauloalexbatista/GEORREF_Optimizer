@@ -2468,6 +2468,52 @@ def export_full_project(project_id: int, current_user: UserResponse = Depends(ge
         raise HTTPException(status_code=500, detail=f"Erro ao exportar projeto completo: {str(e)}")
 
 
+def _evaluate_route_errors_and_km(stops: list, v_info: dict, depot_lat: float, depot_lon: float) -> tuple:
+    """Devolve (num_erros, km_total_com_retorno) para impedir regressões ao ordenar rotas."""
+    if not stops:
+        return 0, 0.0
+    v_end_min = parse_time_to_minutes(str(v_info.get("end_time", "18:00:00")), 1080)
+    reg_val = str(v_info.get("regresso_armazem", "Sim")).strip().lower()
+    returns_to_depot = reg_val not in ("não", "nao", "false", "0", "no")
+
+    errors = 0
+    for st in stops:
+        arr_m = parse_time_to_minutes(str(st.get("Chegada", "")), -1)
+        win_e_raw = str(st.get("Janela_Fim", "") or "").strip()
+        if (not win_e_raw or win_e_raw.lower() in ("nan", "none", "qualquer", "--")) and st.get("Janela_Horaria"):
+            _, win_e_m = parse_time_window_str(str(st.get("Janela_Horaria")))
+        else:
+            win_e_m = parse_time_to_minutes(win_e_raw, 1440)
+        if arr_m >= 0 and arr_m > win_e_m:
+            errors += 1
+
+    last_st = stops[-1]
+    km_total = float(last_st.get("Dist_Acum") or 0.0)
+    if returns_to_depot:
+        l_lat = float(last_st.get("Latitude") or 0.0)
+        l_lon = float(last_st.get("Longitude") or 0.0)
+        if l_lat != 0 and l_lon != 0 and depot_lat != 0 and depot_lon != 0:
+            km_total += _river_haversine(l_lat, l_lon, depot_lat, depot_lon) * 1.30
+        ret_m = parse_time_to_minutes(str(last_st.get("Hora_Regresso_Armazem") or last_st.get("Saida") or ""), -1)
+        if ret_m >= 0 and ret_m > v_end_min:
+            errors += 1
+    return errors, km_total
+
+
+def _safe_resequence_route(orig_stops: list, v_info: dict, depot_lat: float, depot_lon: float, v_start_min: int, v_speed: float, v_cap_kg: float, v_cap_vol: float) -> list:
+    """Reordena uma rota apenas se não criar novos erros nem aumentar os KM totais."""
+    old_errors, old_km = _evaluate_route_errors_and_km(orig_stops, v_info, depot_lat, depot_lon)
+    cand_stops = sequence_route_with_time_windows(
+        orig_stops, depot_lat, depot_lon, v_start_min, v_speed, v_cap_kg, v_cap_vol
+    )
+    new_errors, new_km = _evaluate_route_errors_and_km(cand_stops, v_info, depot_lat, depot_lon)
+    if new_errors > old_errors:
+        return orig_stops
+    if new_errors == old_errors and new_km > old_km + 0.05:
+        return orig_stops
+    return cand_stops
+
+
 class OptimizeAllSequencesRequest(BaseModel):
     project_id: int
 
@@ -2516,7 +2562,7 @@ def optimize_all_sequences(req: OptimizeAllSequencesRequest, current_user: UserR
             if route_stops.empty:
                 continue
                 
-            v_info = fleet_dict.get(route_name, {})
+            v_info = fleet_dict.get(route_name) or fleet_dict.get(str(route_name).replace(" (Volta 2)", "").strip(), {})
             wh_name = v_info.get("warehouse", warehouses_df.iloc[0]["Nome_Armazem"] if warehouses_df is not None and not warehouses_df.empty else "")
             depot_lat, depot_lon = get_depot_coords(warehouses_df, wh_name)
             v_start_min = parse_time_to_minutes(v_info.get("start_time", "08:00:00"), 480)
@@ -2524,9 +2570,9 @@ def optimize_all_sequences(req: OptimizeAllSequencesRequest, current_user: UserR
             v_cap_kg = float(v_info.get("capacity", 1000.0))
             v_cap_vol = float(v_info.get("capacity_volume", 10.0))
             
-            recalc_stops = sequence_route_with_time_windows(
+            recalc_stops = _safe_resequence_route(
                 route_stops.to_dict(orient="records"),
-                depot_lat, depot_lon, v_start_min, v_speed, v_cap_kg, v_cap_vol
+                v_info, depot_lat, depot_lon, v_start_min, v_speed, v_cap_kg, v_cap_vol
             )
             all_recalc_rows.extend(recalc_stops)
 
@@ -2594,7 +2640,7 @@ def optimize_single_route(req: SingleRouteOptimizeRequest, current_user: UserRes
         route_stops = df_canonical[route_mask].copy()
         
         if len(route_stops) > 0:
-            v_info = fleet_dict.get(target_route, {})
+            v_info = fleet_dict.get(target_route) or fleet_dict.get(target_route.replace(" (Volta 2)", "").strip(), {})
             wh_name = v_info.get("warehouse", warehouses_df.iloc[0]["Nome_Armazem"] if warehouses_df is not None and not warehouses_df.empty else "")
             depot_lat, depot_lon = get_depot_coords(warehouses_df, wh_name)
             v_start_min = parse_time_to_minutes(v_info.get("start_time", "08:00:00"), 480)
@@ -2602,9 +2648,9 @@ def optimize_single_route(req: SingleRouteOptimizeRequest, current_user: UserRes
             v_cap_kg = float(v_info.get("capacity", 1000.0))
             v_cap_vol = float(v_info.get("capacity_volume", 10.0))
             
-            recalc_stops = sequence_route_with_time_windows(
+            recalc_stops = _safe_resequence_route(
                 route_stops.to_dict(orient="records"),
-                depot_lat, depot_lon, v_start_min, v_speed, v_cap_kg, v_cap_vol
+                v_info, depot_lat, depot_lon, v_start_min, v_speed, v_cap_kg, v_cap_vol
             )
             other_routes = df_canonical[~route_mask].to_dict(orient="records")
             df_canonical = pd.DataFrame(other_routes + recalc_stops)

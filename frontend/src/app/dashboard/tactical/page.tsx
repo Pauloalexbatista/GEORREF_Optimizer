@@ -4158,7 +4158,7 @@ export default function TacticalPage() {
 
                   className={`px-2 py-0.5 rounded transition-all cursor-pointer ${
 
-                    selectedStatusFilter === "active" ? "bg-emerald-950 border border-emerald-800 text-emerald-300 font-semibold" : "text-zinc-400 hover:text-zinc-200"
+                    selectedStatusFilter === "active" ? "bg-emerald-600 border border-emerald-700 text-white font-semibold" : "text-zinc-400 hover:text-zinc-200"
 
                   }`}
 

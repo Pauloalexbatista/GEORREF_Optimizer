@@ -111,9 +111,15 @@ html.light .text-yellow-400 {
   color: #92400e !important;
 }
 
-html.light .text-emerald-300,
-html.light .text-emerald-400 {
+html.light .text-emerald-300:not(.bg-emerald-950):not(.bg-emerald-900):not(.bg-emerald-800),
+html.light .text-emerald-400:not(.bg-emerald-950):not(.bg-emerald-900):not(.bg-emerald-800) {
   color: #047857 !important;
+}
+
+html.light .bg-emerald-950,
+html.light .bg-emerald-900,
+html.light .bg-emerald-800 {
+  color: #ecfdf5 !important;
 }
 
 /* Specific button text protections in light mode */
