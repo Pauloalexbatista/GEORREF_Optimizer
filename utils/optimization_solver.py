@@ -1376,6 +1376,215 @@ class AdvancedRouteOptimizer:
                     if ls_improved:
                         break
 
+        # Phase 4: LNS Iterativo por Pares de Rotas Vizinhas (Re-otimização conjunta até convergir)
+        # Reproduz automaticamente o ganho de selecionar 2 rotas vizinhas e re-otimizá-las em conjunto
+        # para reduzir viaturas ativas e cortar KM sem introduzir erros.
+        linked_v_set = set()
+        if multi_trip_pairs:
+            for v1, v2, _ in multi_trip_pairs:
+                linked_v_set.add(v1)
+                linked_v_set.add(v2)
+
+        def _solve_two_vehicle_subproblem(v_a: int, v_b: int, nodes_ab: List[int]) -> Optional[Tuple[List[int], List[int]]]:
+            if not nodes_ab or depot_indices[v_a] != depot_indices[v_b]:
+                return None
+            dep_idx = depot_indices[v_a]
+            sub_nodes = [dep_idx] + list(nodes_ab)
+            n_sub = len(sub_nodes)
+            sub_v_list = [v_a, v_b]
+            try:
+                sub_mgr = pywrapcp.RoutingIndexManager(n_sub, 2, 0)
+                sub_rt = pywrapcp.RoutingModel(sub_mgr)
+
+                for sv_idx, orig_v in enumerate(sub_v_list):
+                    v_ckm = float(vehicle_costs_per_km[orig_v]) if vehicle_costs_per_km and orig_v < len(vehicle_costs_per_km) else 0.0
+                    c_mult = max(0.3, min(3.0, round(v_ckm / 0.65, 2))) if v_ckm > 0 else 1.0
+
+                    def make_sub_dist_cb(cm: float):
+                        def _cb(from_i, to_i):
+                            fn = sub_nodes[sub_mgr.IndexToNode(from_i)]
+                            tn = sub_nodes[sub_mgr.IndexToNode(to_i)]
+                            return int(round(distance_matrix[fn][tn] * ROAD_FACTOR * 1000 * cm))
+                        return _cb
+
+                    cb_idx = sub_rt.RegisterTransitCallback(make_sub_dist_cb(c_mult))
+                    sub_rt.SetArcCostEvaluatorOfVehicle(cb_idx, sv_idx)
+                    sub_rt.SetFixedCostOfVehicle(500000, sv_idx)
+
+                # KG / Cx
+                def sub_kg_cb(fi):
+                    nd = sub_nodes[sub_mgr.IndexToNode(fi)]
+                    return 0 if nd < num_warehouses else int(round(demands[nd] * 100))
+
+                sub_kg_idx = sub_rt.RegisterUnaryTransitCallback(sub_kg_cb)
+                sub_rt.AddDimensionWithVehicleCapacity(
+                    sub_kg_idx, 0,
+                    [int(round(vehicle_capacities[orig_v] * 100)) for orig_v in sub_v_list],
+                    True, "Sub_KG"
+                )
+
+                # Vol
+                if volume_demands and vehicle_volume_capacities:
+                    def sub_vol_cb(fi):
+                        nd = sub_nodes[sub_mgr.IndexToNode(fi)]
+                        return 0 if nd < num_warehouses else int(round(volume_demands[nd] * 100))
+
+                    sub_vol_idx = sub_rt.RegisterUnaryTransitCallback(sub_vol_cb)
+                    sub_rt.AddDimensionWithVehicleCapacity(
+                        sub_vol_idx, 0,
+                        [int(round(vehicle_volume_capacities[orig_v] * 100)) for orig_v in sub_v_list],
+                        True, "Sub_Vol"
+                    )
+
+                # Max stops
+                def sub_stops_cb(fi):
+                    nd = sub_nodes[sub_mgr.IndexToNode(fi)]
+                    return 0 if nd < num_warehouses else 1
+
+                sub_stops_idx = sub_rt.RegisterUnaryTransitCallback(sub_stops_cb)
+                sub_rt.AddDimensionWithVehicleCapacity(
+                    sub_stops_idx, 0,
+                    [int(vehicle_max_stops[orig_v]) if vehicle_max_stops and orig_v < len(vehicle_max_stops) else 30 for orig_v in sub_v_list],
+                    True, "Sub_Stops"
+                )
+
+                # Time
+                for sv_idx, orig_v in enumerate(sub_v_list):
+                    v_spd = float(vehicle_speeds[orig_v]) if vehicle_speeds and orig_v < len(vehicle_speeds) else 50.0
+                    spd_ratio = max(0.6, min(1.4, v_spd / 50.0))
+
+                    def make_sub_time_cb(sr: float):
+                        def _tcb(fi, ti):
+                            fn = sub_nodes[sub_mgr.IndexToNode(fi)]
+                            tn = sub_nodes[sub_mgr.IndexToNode(ti)]
+                            serv = int(client_service_times[fn]) * 60 if fn >= num_warehouses and client_service_times else 0
+                            d = distance_matrix[fn][tn] * ROAD_FACTOR
+                            seg_s = 70.0 * sr if d > 25.0 else (50.0 * sr if d > 10.0 else max(30.0, min(50.0 * sr, 40.0)))
+                            return serv + int(round((d / max(1.0, seg_s)) * 3600))
+                        return _tcb
+
+                    t_cb_idx = sub_rt.RegisterTransitCallback(make_sub_time_cb(spd_ratio))
+                    if sv_idx == 0:
+                        sub_time_cbs = [t_cb_idx]
+                    else:
+                        sub_time_cbs.append(t_cb_idx)
+
+                sub_rt.AddDimensionWithVehicleTransits(sub_time_cbs, 3600, 86400, False, "Sub_Time")
+                sub_td = sub_rt.GetDimensionOrDie("Sub_Time")
+                sub_td.SetSlackCostCoefficientForAllVehicles(50)
+
+                for sv_idx, orig_v in enumerate(sub_v_list):
+                    vs = int(vehicle_start_times[orig_v]) * 60 if vehicle_start_times else 28800
+                    ve = max(vs, int(vehicle_end_times[orig_v]) * 60 if vehicle_end_times else 64800)
+                    sub_td.CumulVar(sub_rt.Start(sv_idx)).SetRange(vs, ve)
+                    sub_td.CumulVar(sub_rt.End(sv_idx)).SetRange(vs, ve)
+
+                for local_idx in range(1, n_sub):
+                    orig_nd = sub_nodes[local_idx]
+                    s_w, e_w = client_time_windows[orig_nd] if (respect_time_windows and client_time_windows and orig_nd < len(client_time_windows)) else (0, 1440)
+                    sub_td.CumulVar(sub_mgr.NodeToIndex(local_idx)).SetRange(int(s_w) * 60, int(e_w) * 60)
+                    # Compatibilidade por viatura
+                    allowed = []
+                    for sv_idx, orig_v in enumerate(sub_v_list):
+                        v_wh_s = str(vehicle_warehouses[orig_v]) if vehicle_warehouses and orig_v < len(vehicle_warehouses) else ""
+                        c_wh_s = str(client_warehouses[orig_nd]) if client_warehouses and orig_nd < len(client_warehouses) else ""
+                        if v_wh_s and c_wh_s and v_wh_s.lower() != c_wh_s.lower() and v_wh_s.lower() not in c_wh_s.lower() and c_wh_s.lower() not in v_wh_s.lower():
+                            continue
+                        if rules_matrix and not is_vehicle_compatible(
+                            vehicle_rules[orig_v] if vehicle_rules else "",
+                            client_rules[orig_nd] if client_rules else "",
+                            rules_matrix,
+                            client_cps[orig_nd] if client_cps else "",
+                        ):
+                            continue
+                        allowed.append(sv_idx)
+                    if not allowed:
+                        return None
+                    if len(allowed) == 1:
+                        sub_rt.VehicleVar(sub_mgr.NodeToIndex(local_idx)).SetValues(allowed)
+                    sub_rt.AddDisjunction([sub_mgr.NodeToIndex(local_idx)], 50000000)
+
+                sp = pywrapcp.DefaultRoutingSearchParameters()
+                sp.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PARALLEL_CHEAPEST_INSERTION
+                sp.local_search_metaheuristic = routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
+                sp.time_limit.seconds = 1
+                sol = sub_rt.SolveWithParameters(sp)
+                if not sol:
+                    return None
+
+                out_a: List[int] = []
+                out_b: List[int] = []
+                for sv_idx, out_list in ((0, out_a), (1, out_b)):
+                    cur = sub_rt.Start(sv_idx)
+                    while not sub_rt.IsEnd(cur):
+                        l_node = sub_mgr.IndexToNode(cur)
+                        if l_node > 0:
+                            out_list.append(sub_nodes[l_node])
+                        cur = sol.Value(sub_rt.NextVar(cur))
+                if len(out_a) + len(out_b) != len(nodes_ab):
+                    return None
+                return out_a, out_b
+            except Exception:
+                return None
+
+        if (time.time() - t_post_start) < MAX_POST_SEC:
+            lns_improved = True
+            lns_pass = 0
+            while lns_improved and lns_pass < 4 and (time.time() - t_post_start) < MAX_POST_SEC:
+                lns_improved = False
+                lns_pass += 1
+                active_vs = [v for v in range(num_vehicles) if len(routes[v]) > 0 and v not in linked_v_set]
+                if len(active_vs) < 2:
+                    break
+
+                pair_candidates = []
+                for i_a in range(len(active_vs)):
+                    va = active_vs[i_a]
+                    for i_b in range(i_a + 1, len(active_vs)):
+                        vb = active_vs[i_b]
+                        if depot_indices[va] != depot_indices[vb]:
+                            continue
+                        # Evitar partir pares casados externos
+                        ab_set = set(routes[va]) | set(routes[vb])
+                        if any((n in pair_from_to and pair_from_to[n] not in ab_set) or (n in pair_to_from and pair_to_from[n] not in ab_set) for n in ab_set):
+                            continue
+                        d_min_ab = min(distance_matrix[na][nb] for na in routes[va] for nb in routes[vb])
+                        min_len = min(len(routes[va]), len(routes[vb]))
+                        pair_candidates.append((min_len <= 3, d_min_ab, va, vb))
+
+                pair_candidates.sort(key=lambda x: (not x[0], x[1]))
+
+                for _, _, va, vb in pair_candidates[:12]:
+                    if (time.time() - t_post_start) >= MAX_POST_SEC:
+                        break
+                    if not routes[va] or not routes[vb]:
+                        continue
+                    state_lns = {v: list(routes[v]) for v in range(num_vehicles)}
+                    ok_a0, d_a0 = evaluate_feasibility(va, routes[va], state_lns)
+                    ok_b0, d_b0 = evaluate_feasibility(vb, routes[vb], state_lns)
+                    if not (ok_a0 and ok_b0):
+                        continue
+
+                    res_pair = _solve_two_vehicle_subproblem(va, vb, list(routes[va]) + list(routes[vb]))
+                    if res_pair is None:
+                        continue
+                    cand_a, cand_b = res_pair
+                    state_lns[va] = cand_a
+                    state_lns[vb] = cand_b
+                    ok_ca, d_ca = evaluate_feasibility(va, cand_a, state_lns)
+                    ok_cb, d_cb = evaluate_feasibility(vb, cand_b, state_lns)
+                    if not (ok_ca and ok_cb):
+                        continue
+
+                    used_before = (1 if routes[va] else 0) + (1 if routes[vb] else 0)
+                    used_after = (1 if cand_a else 0) + (1 if cand_b else 0)
+                    if used_after < used_before or (used_after == used_before and (d_ca + d_cb) < (d_a0 + d_b0 - 0.15)):
+                        routes[va] = optimize_stops_2opt(va, cand_a, state_lns) if cand_a else []
+                        state_lns[va] = routes[va]
+                        routes[vb] = optimize_stops_2opt(vb, cand_b, state_lns) if cand_b else []
+                        lns_improved = True
+                        break
+
         # Final 2-Opt + Or-Opt Polish on all active routes
         final_state = {v: list(routes[v]) for v in range(num_vehicles)}
         for v in range(num_vehicles):
