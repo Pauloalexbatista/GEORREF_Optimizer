@@ -28,6 +28,7 @@ export async function apiRequest(endpoint: string, options: RequestInit = {}) {
   let response: Response;
   try {
     response = await fetch(fullUrl, {
+      credentials: "include",
       ...options,
       headers,
     });
@@ -105,7 +106,7 @@ export const api = {
     }
     const baseUrl = getApiBaseUrl();
     const fullUrl = endpoint.startsWith("http") ? endpoint : `${baseUrl}${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
-    const response = await fetch(fullUrl, { headers });
+    const response = await fetch(fullUrl, { credentials: "include", headers });
     if (!response.ok) {
       throw new Error("Erro ao descarregar ficheiro.");
     }
@@ -120,5 +121,23 @@ export const api = {
     window.URL.revokeObjectURL(url);
   },
 };
+
+export async function runSolverAsync(payload: { project_id: number; params: Record<string, any> }, pollIntervalMs = 1000): Promise<any> {
+  const startRes = await api.post("/api/solver/solve-async", payload);
+  const jobId = startRes?.job_id;
+  if (!jobId) {
+    return startRes;
+  }
+  while (true) {
+    await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+    const statusRes = await api.get(`/api/solver/jobs/${encodeURIComponent(jobId)}`);
+    if (statusRes.status === "completed") {
+      return statusRes.result;
+    }
+    if (statusRes.status === "failed") {
+      throw new Error(statusRes.error || "Erro durante a otimização de rotas.");
+    }
+  }
+}
 
 export default api;

@@ -50,3 +50,8 @@ jobs:
 
       - name: TypeScript typecheck
         run: npx tsc --noEmit
+
+      - name: Next.js production build
+        env:
+          NEXT_PUBLIC_API_URL: ""
+        run: npm run build

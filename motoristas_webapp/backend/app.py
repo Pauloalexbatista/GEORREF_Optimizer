@@ -1,9 +1,14 @@
 import os
+import hmac
+import hashlib
+import base64
+import json
 import shutil
 import tempfile
-from datetime import datetime
+import warnings
+from datetime import datetime, timedelta
 from typing import Optional, List
-from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, Depends
+from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, Depends, status
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -25,8 +30,70 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 EXPORTS_DIR = os.path.join(DATA_DIR, "exports")
 os.makedirs(EXPORTS_DIR, exist_ok=True)
 
-# Master manager password (can be overridden by environment variable)
-MASTER_MANAGER_PASSWORD = os.environ.get("GEO_MANAGER_PASSWORD", "admin123")
+# Master manager password (must be configured via GEO_MANAGER_PASSWORD)
+MASTER_MANAGER_PASSWORD = os.environ.get("GEO_MANAGER_PASSWORD", "").strip()
+_DRIVER_ENV = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).lower()
+_RAW_SECRET = os.getenv("SECRET_KEY", "").strip()
+if _RAW_SECRET:
+    _SESSION_SECRET = _RAW_SECRET
+elif _DRIVER_ENV == "production":
+    raise RuntimeError("A variável de ambiente SECRET_KEY é obrigatória em produção.")
+else:
+    warnings.warn("SECRET_KEY não definida para App Motoristas; a usar chave de desenvolvimento.", RuntimeWarning)
+    _SESSION_SECRET = "georoute_driver_dev_secret"
+
+SESSION_COOKIE_NAME = "georoute_driver_session"
+
+
+def _create_driver_session_token(payload: dict, ttl_hours: int = 24) -> str:
+    data = dict(payload)
+    data["exp"] = int((datetime.utcnow() + timedelta(hours=ttl_hours)).timestamp())
+    raw = json.dumps(data, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    b64 = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    sig = hmac.new(_SESSION_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+    return f"{b64}.{sig}"
+
+
+def _verify_driver_session_token(token: Optional[str]) -> Optional[dict]:
+    if not token or "." not in token:
+        return None
+    try:
+        b64, sig = token.split(".", 1)
+        expected = hmac.new(_SESSION_SECRET.encode("utf-8"), b64.encode("ascii"), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        padded = b64 + "=" * (-len(b64) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(datetime.utcnow().timestamp()):
+            return None
+        return data
+    except Exception:
+        return None
+
+
+def _extract_session(request: Request) -> Optional[dict]:
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        parsed = _verify_driver_session_token(token)
+        if parsed:
+            return parsed
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME)
+    return _verify_driver_session_token(cookie_token)
+
+
+def require_driver_session(request: Request) -> dict:
+    session = _extract_session(request)
+    if not session:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão expirada ou não autenticada.")
+    return session
+
+
+def require_manager_session(request: Request) -> dict:
+    session = require_driver_session(request)
+    if session.get("role") != "manager":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Acesso reservado ao Gestor de Tráfego.")
+    return session
 
 app = FastAPI(title="AppGeoRoutePlan", version="1.0.0")
 
@@ -99,18 +166,34 @@ class AddReasonRequest(BaseModel):
 
 # --- API Endpoints ---
 
+def _attach_session_cookie(response: JSONResponse, payload: dict) -> JSONResponse:
+    token = _create_driver_session_token(payload)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=_DRIVER_ENV == "production",
+        max_age=24 * 3600,
+    )
+    return response
+
+
 @app.post("/api/login")
 async def api_login(req: LoginRequest):
     comp_key = (req.company_key or "").strip().upper()
     pin = (req.pin or req.password or "").strip()
     
-    # Manager check (via direct password or master key)
-    if pin == MASTER_MANAGER_PASSWORD or comp_key == MASTER_MANAGER_PASSWORD:
-        return {
+    # Manager check (only when GEO_MANAGER_PASSWORD is explicitly configured)
+    if MASTER_MANAGER_PASSWORD and (pin == MASTER_MANAGER_PASSWORD or comp_key == MASTER_MANAGER_PASSWORD):
+        session_payload = {"role": "manager", "name": "Gestor de Tráfego"}
+        body = {
             "success": True,
             "role": "manager",
-            "name": "Gestor de Tráfego"
+            "name": "Gestor de Tráfego",
+            "access_token": _create_driver_session_token(session_payload),
         }
+        return _attach_session_cookie(JSONResponse(content=body), session_payload)
         
     if not pin:
         raise HTTPException(status_code=400, detail="PIN do Motorista obrigatório.")
@@ -133,16 +216,23 @@ async def api_login(req: LoginRequest):
         if comp_key and stored_comp_key and comp_key != stored_comp_key.upper():
             # Still allow if standalone or match
             pass
-            
-        return {
+        session_payload = {
+            "role": "driver",
+            "driver_id": driver["id"],
+            "name": driver["name"],
+            "company_key": comp_key or stored_comp_key,
+        }
+        body = {
             "success": True,
             "role": "driver",
             "driver_id": driver["id"],
             "name": driver["name"],
             "vehicle": driver["vehicle"] or "",
             "route_id": driver["assigned_route_id"] or "",
-            "company_key": comp_key or stored_comp_key
+            "company_key": comp_key or stored_comp_key,
+            "access_token": _create_driver_session_token(session_payload),
         }
+        return _attach_session_cookie(JSONResponse(content=body), session_payload)
         
     # 2. Central multi-tenant DB fallback
     try:
@@ -176,33 +266,51 @@ async def api_login(req: LoginRequest):
                 
                 # Check in drivers
                 if isinstance(drivers_list, list):
-                    for drv in drivers_list:
+                    for idx, drv in enumerate(drivers_list):
                         if isinstance(drv, dict) and str(drv.get("pin", drv.get("password", ""))).strip() == pin:
-                            return {
+                            drv_id = int(drv.get("id") or (idx + 1))
+                            session_payload = {
+                                "role": "driver",
+                                "driver_id": drv_id,
+                                "empresa_id": empresa_id,
+                                "project_id": project_id,
+                            }
+                            body = {
                                 "success": True,
                                 "role": "driver",
-                                "driver_id": 1,
+                                "driver_id": drv_id,
                                 "name": str(drv.get("name", drv.get("driver_name", "Motorista"))),
                                 "vehicle": str(drv.get("vehicle", drv.get("matricula", ""))),
                                 "route_id": str(drv.get("route", drv.get("assigned_route_id", ""))),
                                 "empresa_id": empresa_id,
-                                "project_id": project_id
+                                "project_id": project_id,
+                                "access_token": _create_driver_session_token(session_payload),
                             }
+                            return _attach_session_cookie(JSONResponse(content=body), session_payload)
                 if raw_routes is not None:
                     df_r = raw_routes if isinstance(raw_routes, pd.DataFrame) else pd.DataFrame(raw_routes)
                     if not df_r.empty:
-                        for _, r in df_r.iterrows():
+                        for idx, (_, r) in enumerate(df_r.iterrows()):
                             if str(r.get("motorista_pin", r.get("pin", ""))).strip() == pin:
-                                return {
+                                drv_id = int(r.get("driver_id") or (idx + 1))
+                                session_payload = {
+                                    "role": "driver",
+                                    "driver_id": drv_id,
+                                    "empresa_id": empresa_id,
+                                    "project_id": project_id,
+                                }
+                                body = {
                                     "success": True,
                                     "role": "driver",
-                                    "driver_id": 1,
+                                    "driver_id": drv_id,
                                     "name": str(r.get("motorista_nome", r.get("driver_name", "Motorista"))),
                                     "vehicle": str(r.get("veiculo", r.get("matricula", ""))),
                                     "route_id": str(r.get("nome_rota", r.get("route_name", ""))),
                                     "empresa_id": empresa_id,
-                                    "project_id": project_id
+                                    "project_id": project_id,
+                                    "access_token": _create_driver_session_token(session_payload),
                                 }
+                                return _attach_session_cookie(JSONResponse(content=body), session_payload)
     except HTTPException:
         raise
     except Exception as e:
@@ -210,8 +318,15 @@ async def api_login(req: LoginRequest):
         
     raise HTTPException(status_code=401, detail="Chave da Empresa ou PIN incorretos.")
 
+
+@app.post("/api/logout")
+async def api_logout():
+    resp = JSONResponse(content={"success": True})
+    resp.delete_cookie(SESSION_COOKIE_NAME)
+    return resp
+
 @app.post("/api/import")
-async def api_import_excel(file: UploadFile = File(...)):
+async def api_import_excel(file: UploadFile = File(...), session: dict = Depends(require_manager_session)):
     if not file.filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Ficheiro deve ser um Excel (.xlsx ou .xls)")
         
@@ -247,7 +362,9 @@ async def api_session_status():
     }
 
 @app.get("/api/driver/data")
-async def api_driver_data(driver_id: int):
+async def api_driver_data(driver_id: int, session: dict = Depends(require_driver_session)):
+    if session.get("role") == "driver" and int(session.get("driver_id", -1)) != driver_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Sem permissão para aceder aos dados de outro motorista.")
     conn = get_db()
     cursor = conn.cursor()
     
@@ -284,7 +401,7 @@ async def api_driver_data(driver_id: int):
     }
 
 @app.post("/api/driver/update_stop")
-async def api_update_stop(req: StopUpdateRequest):
+async def api_update_stop(req: StopUpdateRequest, session: dict = Depends(require_driver_session)):
     conn = get_db()
     cursor = conn.cursor()
     
@@ -349,7 +466,7 @@ async def api_update_stop(req: StopUpdateRequest):
     conn.close()
 
 @app.post("/api/driver/scan_barcode")
-async def api_scan_barcode(req: ScanBarcodeRequest):
+async def api_scan_barcode(req: ScanBarcodeRequest, session: dict = Depends(require_driver_session)):
     """
     Valida código de barras ou QR Code lido pela câmara.
     Se stop_id for fornecido, valida correspondência para essa paragem.
@@ -453,7 +570,7 @@ async def api_scan_barcode(req: ScanBarcodeRequest):
     return {"success": True, "updated_at": now_str, "status": req.status}
 
 @app.post("/api/driver/gps_ping")
-async def api_driver_gps(req: GpsPingRequest):
+async def api_driver_gps(req: GpsPingRequest, session: dict = Depends(require_driver_session)):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn = get_db()
     cursor = conn.cursor()
@@ -467,7 +584,7 @@ async def api_driver_gps(req: GpsPingRequest):
     return {"success": True, "timestamp": now_str}
 
 @app.get("/api/manager/dashboard")
-async def api_manager_dashboard():
+async def api_manager_dashboard(session: dict = Depends(require_manager_session)):
     conn = get_db()
     cursor = conn.cursor()
     
@@ -531,7 +648,7 @@ async def api_manager_dashboard():
     }
 
 @app.get("/api/manager/route_details/{route_id}")
-async def api_manager_route_details(route_id: str):
+async def api_manager_route_details(route_id: str, session: dict = Depends(require_manager_session)):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("""
@@ -544,7 +661,7 @@ async def api_manager_route_details(route_id: str):
     return {"route_id": route_id, "stops": stops}
 
 @app.post("/api/manager/assign")
-async def api_manager_assign(req: AssignDriverRequest):
+async def api_manager_assign(req: AssignDriverRequest, session: dict = Depends(require_manager_session)):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute("UPDATE drivers SET assigned_route_id = ? WHERE id = ?", (req.route_id, req.driver_id))
@@ -585,7 +702,7 @@ async def api_download_template():
     )
 
 @app.get("/api/export")
-async def api_export_excel():
+async def api_export_excel(session: dict = Depends(require_manager_session)):
     now_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     export_filename = f"Relatorio_Distribuicao_{now_str}.xlsx"
     export_path = os.path.join(EXPORTS_DIR, export_filename)
@@ -601,7 +718,7 @@ async def api_export_excel():
         raise HTTPException(status_code=500, detail=f"Erro ao gerar Excel: {str(e)}")
 
 @app.post("/api/clear")
-async def api_clear_session():
+async def api_clear_session(session: dict = Depends(require_manager_session)):
     clear_session_db()
     set_session_meta("session_active", "0")
     return {"success": True, "message": "Sessão do dia limpa com sucesso!"}

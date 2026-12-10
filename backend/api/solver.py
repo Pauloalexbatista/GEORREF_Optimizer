@@ -20,6 +20,7 @@ from utils.optimization_solver import AdvancedRouteOptimizer, get_segment_speed
 from utils.persistence_manager import serialize_state, deserialize_state
 from utils.operation_types import normalize_op_type, apply_sucata_heritage, extract_pickup_delivery_pairs, calculate_dynamic_route_loads
 from backend.api.auth import get_current_user, UserResponse
+from backend.api.solver_jobs import submit_solver_job, get_solver_job
 from utils.rules_engine import is_vehicle_compatible
 
 router = APIRouter(prefix="/solver", tags=["solver"])
@@ -378,6 +379,38 @@ def sequence_route_with_time_windows(
         vehicle_cap_kg=v_cap_kg,
         vehicle_cap_vol=v_cap_vol
     )
+
+@router.post("/solve-async")
+def run_solver_async(req: SolverRequest, current_user: UserResponse = Depends(get_current_user)):
+    proj = get_projeto(req.project_id)
+    if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
+    job_id = submit_solver_job(
+        empresa_id=proj["empresa_id"],
+        project_id=req.project_id,
+        fn=lambda: run_solver(req, current_user),
+    )
+    return {"job_id": job_id, "status": "queued"}
+
+
+@router.get("/jobs/{job_id}")
+def get_solver_job_status(job_id: str, current_user: UserResponse = Depends(get_current_user)):
+    job = get_solver_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job de otimização não encontrado ou expirado.")
+    if job["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
+        raise HTTPException(status_code=403, detail="Sem permissão para aceder a este job.")
+    payload = {
+        "job_id": job["job_id"],
+        "project_id": job["project_id"],
+        "status": job["status"],
+    }
+    if job["status"] == "completed":
+        payload["result"] = job["result"]
+    elif job["status"] == "failed":
+        payload["error"] = job["error"]
+    return payload
+
 
 @router.post("/solve")
 def run_solver(req: SolverRequest, current_user: UserResponse = Depends(get_current_user)):

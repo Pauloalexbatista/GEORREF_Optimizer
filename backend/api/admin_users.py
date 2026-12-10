@@ -39,7 +39,6 @@ class AdminUserItem(BaseModel):
     data_validade: str
     programas: str
     dias_restantes: int
-    password_plain: Optional[str] = None
     driver_password: Optional[str] = ""
     created_at: Optional[str] = None
 
@@ -90,7 +89,6 @@ def get_all_users(admin: UserResponse = Depends(require_admin)):
             data_validade=u.get("data_validade", "2099-12-31"),
             programas=u.get("programas", "site,app"),
             dias_restantes=dias,
-            password_plain=None,
             driver_password=u.get("driver_password", ""),
             created_at=str(u.get("created_at", ""))
         ))
@@ -135,22 +133,19 @@ def create_user(payload: CreateUserPayload, admin: UserResponse = Depends(requir
         data_validade=payload.data_validade,
         programas=payload.programas,
         dias_restantes=dias,
-        password_plain=None,
         driver_password=payload.driver_password or ""
     )
 
 @router.put("/users/{user_id}")
 def update_user(user_id: int, payload: UpdateUserPayload, admin: UserResponse = Depends(require_admin)):
     pwd_hash = None
-    pwd_plain = None
     if payload.password and len(payload.password.strip()) > 0:
         if len(payload.password) < 4:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="A password deve conter pelo menos 4 caracteres."
             )
-        pwd_plain = payload.password.strip()
-        pwd_hash = get_password_hash(pwd_plain)
+        pwd_hash = get_password_hash(payload.password.strip())
 
     try:
         atualizar_utilizador_admin(
@@ -202,31 +197,20 @@ def toggle_status(user_id: int, admin: UserResponse = Depends(require_admin)):
 @router.get("/consumptions")
 def get_admin_consumptions(current_user: UserResponse = Depends(require_admin)):
     try:
-        from database import obter_resumo_consumos_admin
-        from utils.google_routes_engine import USAGE_FILE
-        import json
+        from database import obter_resumo_consumos_admin, get_db
+        from utils.google_routes_engine import get_google_monthly_limit
         
         resumo = obter_resumo_consumos_admin()
-        
-        quota_limit = 1000
-        count_json = 0
+        quota_limit = get_google_monthly_limit()
         total_all_time = 0
-        current_month = ""
-        if os.path.exists(USAGE_FILE):
-            try:
-                with open(USAGE_FILE, "r", encoding="utf-8") as f:
-                    u_data = json.load(f)
-                    quota_limit = u_data.get("limit", 1000)
-                    count_json = u_data.get("count", 0)
-                    total_all_time = u_data.get("total_all_time", 0)
-                    current_month = u_data.get("current_month", "")
-            except Exception:
-                pass
+        with get_db() as conn:
+            row = conn.execute("SELECT COALESCE(SUM(num_pedidos), 0) as total FROM consumos_google").fetchone()
+            total_all_time = int(row["total"] or 0) if row else 0
                 
         resumo["quota_limit"] = quota_limit
-        resumo["quota_count"] = max(count_json, resumo["total_pedidos_mes"])
+        resumo["quota_count"] = resumo["total_pedidos_mes"]
         resumo["total_all_time"] = total_all_time
-        resumo["current_month"] = current_month
+        resumo["current_month"] = datetime.now().strftime("%Y-%m")
         
         return resumo
     except Exception as e:

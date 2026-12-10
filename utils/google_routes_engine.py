@@ -1,12 +1,14 @@
 import os
 import json
-import time
+import logging
 import requests
 from datetime import datetime
 
+logger = logging.getLogger("georouteplan.google_routes")
+
 USAGE_FILE = 'config/usage.json'
-LOG_FILE = 'config/google_api_log.csv'
 CONFIG_FILE = 'config/google_config.json'
+DEFAULT_MONTHLY_LIMIT = int(os.getenv("GOOGLE_MONTHLY_QUOTA_LIMIT", "5000"))
 
 def get_google_api_key():
     try:
@@ -20,62 +22,41 @@ def get_google_api_key():
         pass
     return os.getenv('GOOGLE_MAPS_API_KEY', '')
 
+def get_google_monthly_limit() -> int:
+    if os.path.exists(USAGE_FILE):
+        try:
+            with open(USAGE_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                if isinstance(data.get('limit'), int) and data['limit'] > 0:
+                    return data['limit']
+        except Exception:
+            pass
+    return DEFAULT_MONTHLY_LIMIT
+
 def check_google_budget():
-    """Checks if we are within the budget limit."""
-    if not os.path.exists(USAGE_FILE):
-        return True
+    """Checks monthly Google API budget against the SQLite consumos_google table."""
     try:
-        with open(USAGE_FILE, 'r', encoding='utf-8') as f:
-            data = json.load(f)
-        current_month = datetime.now().strftime("%Y-%m")
-        if data.get('current_month') != current_month:
-            data['current_month'] = current_month
-            data['count'] = 0
-            with open(USAGE_FILE, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=4)
-            return True
-        return data.get('count', 0) < data.get('limit', 5000)
-    except Exception:
+        from database import get_db
+        limit = get_google_monthly_limit()
+        with get_db() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(num_pedidos), 0) as total FROM consumos_google WHERE strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')"
+            ).fetchone()
+            used = int(row["total"] or 0) if row else 0
+        return used < limit
+    except Exception as e:
+        logger.warning("Falha ao verificar quota Google no SQLite: %s", e)
         return True
 
 def record_google_usage(empresa_id: int = 1, projeto_id: int = 0, servico: str = "routes_traffic", num_pedidos: int = 1):
-    """Records usage in usage.json, CSV log, and SQLite database."""
-    # 1. Update usage.json
-    try:
-        data = {}
-        if os.path.exists(USAGE_FILE):
-            with open(USAGE_FILE, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-        current_month = datetime.now().strftime("%Y-%m")
-        if data.get('current_month') != current_month:
-            data['current_month'] = current_month
-            data['count'] = 0
-        data['count'] = data.get('count', 0) + num_pedidos
-        data['total_all_time'] = data.get('total_all_time', 0) + num_pedidos
-        with open(USAGE_FILE, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=4)
-    except Exception as e:
-        print(f"Error updating usage.json: {e}")
-
-    # 2. Append to CSV log
-    try:
-        if not os.path.exists(LOG_FILE):
-            with open(LOG_FILE, 'w', encoding='utf-8') as f:
-                f.write("Timestamp,Empresa_ID,Projeto_ID,Servico,Num_Pedidos,Status\n")
-        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        with open(LOG_FILE, 'a', encoding='utf-8') as f:
-            f.write(f"{timestamp},{empresa_id},{projeto_id},{servico},{num_pedidos},SUCCESS\n")
-    except Exception as e:
-        print(f"Error logging transaction to CSV: {e}")
-
-    # 3. Save to database table consumos_google
+    """Records usage atomically in the SQLite consumos_google table."""
     try:
         from database import registar_consumo_google
-        custo_unitario = 0.005 if servico == "routes_traffic" else 0.005
+        custo_unitario = 0.005
         custo_total = round(num_pedidos * custo_unitario, 4)
         registar_consumo_google(empresa_id, projeto_id, servico, num_pedidos, custo_total)
     except Exception as e:
-        pass
+        logger.error("Erro ao registar consumo Google no SQLite: %s", e)
 
 def calculate_google_traffic_route(origin_coords: tuple, stops_coords: list, departure_time_min: int = 540, api_key: str = None, empresa_id: int = 1, projeto_id: int = 0):
     """

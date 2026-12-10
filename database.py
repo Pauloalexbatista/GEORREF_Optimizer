@@ -37,6 +37,32 @@ def get_db():
         conn.close()
 
 
+def get_geo_db_connection(db_path: str = None):
+    """Criar conexão centralizada com a base de dados de georreferenciação (geocoding.db)."""
+    path = db_path or DB_GEO_PATH
+    if not os.path.isabs(path) and not os.path.exists(path):
+        root_candidate = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
+        if os.path.exists(root_candidate):
+            path = root_candidate
+        elif os.path.exists("/app/data/geocoding.db"):
+            path = "/app/data/geocoding.db"
+    conn = sqlite3.connect(path, timeout=15.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=5000;")
+    return conn
+
+
+@contextmanager
+def get_geo_db(db_path: str = None):
+    """Context manager para base de dados de georreferenciação."""
+    conn = get_geo_db_connection(db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
 def init_database():
     """Inicializar schema da base de dados e aplicar auto-migrações seguras."""
     with get_db() as conn:
@@ -67,7 +93,6 @@ def init_database():
                 nome TEXT NOT NULL,
                 email TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
-                password_plain TEXT,
                 is_admin BOOLEAN DEFAULT 0,
                 is_superadmin BOOLEAN DEFAULT 0,
                 data_validade TEXT DEFAULT '2099-12-31',
@@ -294,8 +319,17 @@ def init_database():
         add_column_if_missing("utilizadores", "is_superadmin", "BOOLEAN DEFAULT 0")
         add_column_if_missing("utilizadores", "data_validade", "TEXT DEFAULT '2099-12-31'")
         add_column_if_missing("utilizadores", "programas", "TEXT DEFAULT 'site,app'")
-        add_column_if_missing("utilizadores", "password_plain", "TEXT")
         add_column_if_missing("utilizadores", "driver_password", "TEXT DEFAULT ''")
+        try:
+            cursor.execute("PRAGMA table_info(utilizadores)")
+            u_cols = [c[1] for c in cursor.fetchall()]
+            if "password_plain" in u_cols:
+                try:
+                    cursor.execute("ALTER TABLE utilizadores DROP COLUMN password_plain")
+                except Exception:
+                    cursor.execute("UPDATE utilizadores SET password_plain = NULL WHERE password_plain IS NOT NULL")
+        except Exception:
+            pass
         
         add_column_if_missing("frota", "capacidade_volume", "REAL DEFAULT 10.0")
         add_column_if_missing("frota", "armazem", "TEXT DEFAULT ''")
@@ -327,19 +361,19 @@ def init_database():
         u_p = cursor.fetchone()
         if not u_p:
             cursor.execute("""
-                INSERT INTO utilizadores (empresa_id, nome, email, password_hash, password_plain, is_admin, is_superadmin, is_active, data_validade, programas)
-                VALUES (1, 'Paulo Batista', 'pauloalexbatista@gmail.com', '$2b$12$kMRcnb7b/nDt.INV/HPHjON8rrwzvspP05t0CRzTktS.AhC/DMSGm', NULL, 1, 1, 1, '2099-12-31', 'site,app')
+                INSERT INTO utilizadores (empresa_id, nome, email, password_hash, is_admin, is_superadmin, is_active, data_validade, programas)
+                VALUES (1, 'Paulo Batista', 'pauloalexbatista@gmail.com', '$2b$12$kMRcnb7b/nDt.INV/HPHjON8rrwzvspP05t0CRzTktS.AhC/DMSGm', 1, 1, 1, '2099-12-31', 'site,app')
             """)
         else:
             cursor.execute("""
                 UPDATE utilizadores 
-                SET password_plain = NULL, is_superadmin = 1, is_admin = 1, is_active = 1, data_validade = '2099-12-31', programas = 'site,app'
+                SET is_superadmin = 1, is_admin = 1, is_active = 1, data_validade = '2099-12-31', programas = 'site,app'
                 WHERE email = 'pauloalexbatista@gmail.com'
             """)
 
         cursor.execute("""
             UPDATE utilizadores 
-            SET password_plain = NULL, is_superadmin = 1, is_admin = 1, is_active = 1, data_validade = '2099-12-31', programas = 'site,app'
+            SET is_superadmin = 1, is_admin = 1, is_active = 1, data_validade = '2099-12-31', programas = 'site,app'
             WHERE email = 'paulo.batista@ttm.pt'
         """)
 
@@ -950,7 +984,6 @@ def listar_todos_utilizadores_admin():
                 u.is_active,
                 COALESCE(u.data_validade, e.data_validade, '2099-12-31') as data_validade,
                 COALESCE(u.programas, e.programas, 'site,app') as programas,
-                u.password_plain,
                 COALESCE(u.driver_password, e.driver_password, '') as driver_password,
                 u.created_at
             FROM utilizadores u
@@ -976,8 +1009,8 @@ def criar_utilizador_admin(empresa_nome, responsavel, email, password_plain, pas
             empresa_id = cursor.lastrowid
         
         cursor.execute("""
-            INSERT INTO utilizadores (empresa_id, nome, email, password_hash, password_plain, driver_password, is_admin, is_superadmin, is_active, data_validade, programas)
-            VALUES (?, ?, ?, ?, NULL, ?, ?, 0, 1, ?, ?)
+            INSERT INTO utilizadores (empresa_id, nome, email, password_hash, driver_password, is_admin, is_superadmin, is_active, data_validade, programas)
+            VALUES (?, ?, ?, ?, ?, ?, 0, 1, ?, ?)
         """, (empresa_id, responsavel.strip(), email.strip(), password_hash, str(driver_password or "").strip(), 1 if is_admin else 0, data_validade, programas))
         user_id = cursor.lastrowid
         conn.commit()
@@ -1006,7 +1039,7 @@ def atualizar_utilizador_admin(user_id, empresa_nome, responsavel, email, passwo
         if password_hash:
             cursor.execute("""
                 UPDATE utilizadores 
-                SET nome = ?, email = ?, password_hash = ?, password_plain = NULL, driver_password = ?, data_validade = ?, programas = ?, is_active = ?
+                SET nome = ?, email = ?, password_hash = ?, driver_password = ?, data_validade = ?, programas = ?, is_active = ?
                 WHERE id = ?
             """, (responsavel.strip(), email.strip(), password_hash, str(driver_password or "").strip(), data_validade, programas, is_active, user_id))
         else:

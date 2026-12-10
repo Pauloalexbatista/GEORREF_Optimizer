@@ -25,7 +25,8 @@ import { normalizeVehicleVolume, normalizeStopVolume } from "@/utils/cargoPackin
 import { useProjects } from "@/context/ProjectContext";
 import { useAgentChat } from "@/context/AgentChatContext";
 
-import { apiRequest, api } from "@/utils/api";
+import { apiRequest, api, runSolverAsync } from "@/utils/api";
+import { formatMinSec, computeRoutePeakLoad } from "@/utils/tacticalHelpers";
 
 import { useI18n } from "@/context/I18nContext";
 
@@ -121,18 +122,6 @@ export default function TacticalPage() {
 
 
   const [solvingSeconds, setSolvingSeconds] = useState(0);
-
-  const formatMinSec = (totalSec: number) => {
-
-    const s = Math.max(0, Math.round(totalSec));
-
-    const m = Math.floor(s / 60);
-
-    const rem = s % 60;
-
-    return `${m}m ${rem < 10 ? "0" : ""}${rem}s`;
-
-  };
 
   const [auditData, setAuditData] = useState<{
 
@@ -1102,35 +1091,17 @@ export default function TacticalPage() {
 
       try {
 
-        const res = await apiRequest("/api/solver/solve", {
-
-          method: "POST",
-
-          body: JSON.stringify({
-
-            project_id: selectedProject.id,
-
-            params: {
-
-              strategy: strategy,
-
-              balance_load: loadMode === "balanced",
-
-              max_route_duration: maxTravelTime,
-
-              respect_time_windows: respectWindows,
-
-              warehouse_filter: whName,
-
-              time_limit_seconds: 40
-
-            }
-
-          })
-
+        const res = await runSolverAsync({
+          project_id: selectedProject.id,
+          params: {
+            strategy: strategy,
+            balance_load: loadMode === "balanced",
+            max_route_duration: maxTravelTime,
+            respect_time_windows: respectWindows,
+            warehouse_filter: whName,
+            time_limit_seconds: 40
+          },
         });
-
-
 
         clearInterval(liveInterval);
 
@@ -1356,18 +1327,9 @@ export default function TacticalPage() {
 
 
 
-      const res = await apiRequest("/api/solver/solve", {
-
-        method: "POST",
-
-        body: JSON.stringify({
-
-          project_id: selectedProject.id,
-
-          params: mergedParams,
-
-        }),
-
+      const res = await runSolverAsync({
+        project_id: selectedProject.id,
+        params: mergedParams,
       });
 
 
@@ -2013,80 +1975,6 @@ export default function TacticalPage() {
     return map;
 
   }, [fleetList]);
-
-
-
-  const computeRoutePeakLoad = (stopsArr: RouteNode[]) => {
-
-    const normOp = (raw: any) => {
-
-      const s = String(raw || "D").trim().toUpperCase();
-
-      if (["P", "PICKUP", "RECOLHA", "SUCATA", "RETOMA"].includes(s)) return "P";
-
-      if (["FROM", "LEVANTAMENTO", "RECOLHA_LOJA"].includes(s)) return "From";
-
-      if (["TO", "ENTREGA_LOJA"].includes(s)) return "To";
-
-      return "D";
-
-    };
-
-    let initKg = 0;
-
-    let initVol = 0;
-
-    stopsArr.forEach((s) => {
-
-      if (normOp(s.Tipo_Operacao) === "D") {
-
-        initKg += Number(s.Peso_KG) || 0;
-
-        initVol += Number(s.Volume_m3) || 0;
-
-      }
-
-    });
-
-    let curKg = initKg;
-
-    let curVol = initVol;
-
-    let peakKg = initKg;
-
-    let peakVol = initVol;
-
-    stopsArr.forEach((s) => {
-
-      const op = normOp(s.Tipo_Operacao);
-
-      const wKg = Number(s.Peso_KG) || 0;
-
-      const wVol = Number(s.Volume_m3) || 0;
-
-      if (op === "D" || op === "To") {
-
-        curKg = Math.max(0, curKg - wKg);
-
-        curVol = Math.max(0, curVol - wVol);
-
-      } else if (op === "P" || op === "From") {
-
-        curKg += wKg;
-
-        curVol += wVol;
-
-      }
-
-      if (curKg > peakKg) peakKg = curKg;
-
-      if (curVol > peakVol) peakVol = curVol;
-
-    });
-
-    return { peakKg, peakVol, initKg, initVol };
-
-  };
 
 
 

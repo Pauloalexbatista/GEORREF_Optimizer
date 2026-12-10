@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, Request, Response, status
 from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel, EmailStr
 from typing import Optional
@@ -12,7 +12,9 @@ from database import get_utilizador_por_id, criar_empresa, criar_utilizador, get
 from backend.auth_utils import verify_password, get_password_hash, create_access_token, decode_access_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login", auto_error=False)
+SESSION_COOKIE_NAME = "georoute_session"
+_IS_PROD = os.getenv("ENVIRONMENT", os.getenv("ENV", "development")).lower() == "production"
 
 class LoginRequest(BaseModel):
     email: str
@@ -39,8 +41,15 @@ class UserResponse(BaseModel):
     programas: Optional[str] = "site,app"
     dias_restantes: Optional[int] = 9999
 
-def get_current_user(token: str = Depends(oauth2_scheme)) -> UserResponse:
-    payload = decode_access_token(token)
+def get_current_user(request: Request, token: Optional[str] = Depends(oauth2_scheme)) -> UserResponse:
+    raw_token = token or request.cookies.get(SESSION_COOKIE_NAME)
+    if not raw_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Não autenticado",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    payload = decode_access_token(raw_token)
     if not payload:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -88,7 +97,7 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> UserResponse:
     )
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: LoginRequest):
+def login(req: LoginRequest, response: Response):
     try:
         user_raw = get_utilizador(req.email.strip().lower())
         if not user_raw:
@@ -128,12 +137,35 @@ def login(req: LoginRequest):
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Email ou password incorretos"
             )
+
+        # Transparent migration from legacy SHA-256 hash to bcrypt
+        stored_hash = str(user.get("password_hash") or "")
+        if not stored_hash.startswith("$2"):
+            try:
+                new_bcrypt_hash = get_password_hash(req.password)
+                with get_db() as conn:
+                    conn.execute(
+                        "UPDATE utilizadores SET password_hash = ? WHERE id = ?",
+                        (new_bcrypt_hash, user["id"]),
+                    )
+                    conn.commit()
+            except Exception:
+                pass
         
         # Generate token
         token = create_access_token(data={"sub": str(user["id"]), "email": user["email"]})
         if isinstance(token, bytes):
             token = token.decode("utf-8")
-        return TokenResponse(access_token=str(token), token_type="bearer")
+        token_str = str(token)
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=token_str,
+            httponly=True,
+            samesite="lax",
+            secure=_IS_PROD,
+            max_age=1440 * 60,
+        )
+        return TokenResponse(access_token=token_str, token_type="bearer")
     except HTTPException:
         raise
     except Exception as e:
@@ -143,6 +175,11 @@ def login(req: LoginRequest):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Erro no servidor durante a autenticação: {str(e)}"
         )
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(SESSION_COOKIE_NAME)
+    return {"status": "success"}
 
 @router.post("/register")
 def register():

@@ -730,3 +730,58 @@ export function isVehicleCompatibleFrontend(vRulesStr: string, cRulesStr: string
 
 }
 
+
+
+export function formatMinSec(totalSec: number): string {
+  const s = Math.max(0, Math.round(totalSec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}m ${rem < 10 ? "0" : ""}${rem}s`;
+}
+
+export function normOperationType(raw: unknown): "P" | "From" | "To" | "D" {
+  const s = String(raw || "D").trim().toUpperCase();
+  if (["P", "PICKUP", "RECOLHA", "SUCATA", "RETOMA"].includes(s)) return "P";
+  if (["FROM", "LEVANTAMENTO", "RECOLHA_LOJA"].includes(s)) return "From";
+  if (["TO", "ENTREGA_LOJA"].includes(s)) return "To";
+  return "D";
+}
+
+export function computeRoutePeakLoad(stopsArr: RouteNode[]): {
+  peakKg: number;
+  peakVol: number;
+  initKg: number;
+  initVol: number;
+} {
+  let initKg = 0;
+  let initVol = 0;
+
+  stopsArr.forEach((s) => {
+    if (normOperationType(s.Tipo_Operacao) === "D") {
+      initKg += Number(s.Peso_KG) || 0;
+      initVol += Number(s.Volume_m3) || 0;
+    }
+  });
+
+  let curKg = initKg;
+  let curVol = initVol;
+  let peakKg = initKg;
+  let peakVol = initVol;
+
+  stopsArr.forEach((s) => {
+    const op = normOperationType(s.Tipo_Operacao);
+    const wKg = Number(s.Peso_KG) || 0;
+    const wVol = Number(s.Volume_m3) || 0;
+    if (op === "D" || op === "To") {
+      curKg = Math.max(0, curKg - wKg);
+      curVol = Math.max(0, curVol - wVol);
+    } else if (op === "P" || op === "From") {
+      curKg += wKg;
+      curVol += wVol;
+    }
+    if (curKg > peakKg) peakKg = curKg;
+    if (curVol > peakVol) peakVol = curVol;
+  });
+
+  return { peakKg, peakVol, initKg, initVol };
+}

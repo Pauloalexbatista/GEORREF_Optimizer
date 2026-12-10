@@ -16,27 +16,19 @@ import pandas as pd
 import io
 import unicodedata
 from backend.api.auth import get_current_user, UserResponse
+from database import get_db_connection, get_geo_db_connection
 
 router = APIRouter()
 
-DB_GEO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', DB_GEO_PATH)
-DB_MULTI_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', DB_MULTI_PATH)
 CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'cache_geoapi')
 
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 def get_geo_db():
-    conn = sqlite3.connect(DB_GEO_PATH, timeout=15.0)
-    conn.execute("PRAGMA busy_timeout=5000;")
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_geo_db_connection()
 
 def get_multi_db():
-    conn = sqlite3.connect(DB_MULTI_PATH, timeout=15.0)
-    conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA busy_timeout=5000;")
-    conn.row_factory = sqlite3.Row
-    return conn
+    return get_db_connection()
 
 def init_db_tables():
     conn = get_multi_db()
@@ -65,8 +57,6 @@ def init_db_tables():
         conn.commit()
     finally:
         conn.close()
-
-init_db_tables()
 
 class RegionSchema(BaseModel):
     zona: str
@@ -430,13 +420,13 @@ async def upload_excel(file: UploadFile = File(...), current_user: UserResponse 
     cp_col, zona_col = None, None
     for col in df.columns:
         c_low = str(col).lower().strip()
-        if any(x in c_low for x in ['cp4', 'cp', 'codigo postal', 'código postal', 'postal', 'zip', 'cod_postal']):
+        if any(x in c_low for x in ['cp4', 'cp', 'codigo postal', 'cÃ³digo postal', 'postal', 'zip', 'cod_postal']):
             cp_col = col
             break
     for col in df.columns:
         if col == cp_col: continue
         c_low = str(col).lower().strip()
-        if any(x in c_low for x in ['zona', 'zone', 'regiao', 'região', 'region', 'area', 'área', 'name', 'nome', 'distrito', 'concelho', 'freguesia']):
+        if any(x in c_low for x in ['zona', 'zone', 'regiao', 'regiÃ£o', 'region', 'area', 'Ã¡rea', 'name', 'nome', 'distrito', 'concelho', 'freguesia']):
             zona_col = col
             break
     if cp_col is None: cp_col = df.columns[0]
@@ -557,7 +547,7 @@ def export_excel(req: ExportExcelRequest):
     for m in req.mapeamentos:
         data.append({
             "Zona": m.zona,
-            "Código Postal": m.cp,
+            "CÃ³digo Postal": m.cp,
             "Cor": m.cor,
             "Concelho": m.concelho or "",
             "Distrito": m.distrito or "",

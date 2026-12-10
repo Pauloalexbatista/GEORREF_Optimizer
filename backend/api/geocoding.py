@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 
 def clean_str_val(val):
     if val is None or pd.isna(val):
@@ -46,7 +46,7 @@ from backend.api.auth import get_current_user, UserResponse
 
 def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id: int):
     """
-    Parses all sheets in a multi-sheet GeoRoutePlan workbook (Armazéns, Frota, Regras, Rotas, Motoristas, etc.)
+    Parses all sheets in a multi-sheet GeoRoutePlan workbook (ArmazÃ©ns, Frota, Regras, Rotas, Motoristas, etc.)
     and persists them to SQLite tables and the latest snapshot.
     """
     ext = os.path.splitext(file_path)[1].lower()
@@ -82,7 +82,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
         except Exception:
             return default
 
-    # 1. Armazéns
+    # 1. ArmazÃ©ns
     wh_rows = []
     for s in xls.sheet_names:
         if any(k in _norm(s) for k in ['armaz', 'warehouse', 'depot', 'origem']):
@@ -126,18 +126,18 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
         if any(k in _norm(s) for k in ['frota', 'veicul', 'viatur', 'fleet', 'vehicle', 'carro']):
             df_f = pd.read_excel(xls, sheet_name=s)
             if not df_f.empty:
-                c_v = _match(df_f.columns, ['Veiculo', 'Veículo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
-                c_wh = _match(df_f.columns, ['Armazem', 'Armazém', 'Warehouse'])
+                c_v = _match(df_f.columns, ['Veiculo', 'VeÃ­culo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
+                c_wh = _match(df_f.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse'])
                 c_kg = _match(df_f.columns, ['Capacidade_KG', 'Capacidade_kg', 'Capacidade', 'Peso_Max'])
                 c_vol = _match(df_f.columns, ['Capacidade_Vol', 'Capacidade_Volume', 'Volume_m3', 'Volume'])
-                c_spd = _match(df_f.columns, ['Velocidade_Media', 'Velocidade Média', 'Speed'])
+                c_spd = _match(df_f.columns, ['Velocidade_Media', 'Velocidade MÃ©dia', 'Speed'])
                 c_s = _match(df_f.columns, ['Hora_Inicio_Turno', 'Horario_Inicio', 'Inicio'])
                 c_e = _match(df_f.columns, ['Hora_Fim_Turno', 'Horario_Fim', 'Fim'])
                 c_ckm = _match(df_f.columns, ['Custo_KM', 'Custo_km', 'Cost_KM'])
                 c_chr = _match(df_f.columns, ['Custo_Hora', 'Custo_hora', 'Cost_Hour'])
                 c_max = _match(df_f.columns, ['Max_Entregas', 'Max_Paragens'])
                 c_rg = _match(df_f.columns, ['Regras', 'Tags', 'Restricoes'])
-                c_2v = _match(df_f.columns, ['2ª Volta', '2a Volta', '2ª_Volta', '2a_Volta', '2 Volta', 'Segunda_Volta', 'Segunda Volta'])
+                c_2v = _match(df_f.columns, ['2Âª Volta', '2a Volta', '2Âª_Volta', '2a_Volta', '2 Volta', 'Segunda_Volta', 'Segunda Volta'])
                 
                 for idx, r in df_f.iterrows():
                     v_name = str(r[c_v]).strip() if c_v and pd.notna(r[c_v]) else f"Viatura {idx+1}"
@@ -150,8 +150,8 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                     v_e_t = str(r[c_e]).strip() if c_e and pd.notna(r[c_e]) else "18:00:00"
                     v_rg = str(r[c_rg]).strip() if c_rg and pd.notna(r[c_rg]) else ""
                     if v_rg.lower() == 'nan': v_rg = ""
-                    val_2v = str(r[c_2v]).strip().lower() if c_2v and pd.notna(r[c_2v]) else "não"
-                    is_2v = "Sim" if val_2v in ['sim', 's', 'yes', 'y', 'true', '1', '2'] else "Não"
+                    val_2v = str(r[c_2v]).strip().lower() if c_2v and pd.notna(r[c_2v]) else "nÃ£o"
+                    is_2v = "Sim" if val_2v in ['sim', 's', 'yes', 'y', 'true', '1', '2'] else "NÃ£o"
                     
                     fleet_dict[v_name] = {
                         "veiculo": v_name,
@@ -195,7 +195,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                 c_vt = _match(df_r.columns, ['Tag_Veiculo', 'Tag_Viatura', 'Veiculo_Tag'])
                 c_et = _match(df_r.columns, ['Tag_Entrega', 'Tag_Cliente', 'Entrega_Tag'])
                 c_pm = _match(df_r.columns, ['Permissao', 'Permitido', 'Status'])
-                c_ds = _match(df_r.columns, ['Descricao', 'Descrição', 'Notas'])
+                c_ds = _match(df_r.columns, ['Descricao', 'DescriÃ§Ã£o', 'Notas'])
                 for _, r in df_r.iterrows():
                     vt = str(r[c_vt]).strip() if c_vt and pd.notna(r[c_vt]) else ""
                     et = str(r[c_et]).strip() if c_et and pd.notna(r[c_et]) else ""
@@ -238,7 +238,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                     })
             break
 
-    # 5. Justificação entregas
+    # 5. JustificaÃ§Ã£o entregas
     reasons_list = []
     for s in xls.sheet_names:
         if any(k in _norm(s) for k in ['justifica', 'motivo', 'reason', 'falha']):
@@ -262,7 +262,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
         if (ns in ['rotas', 'rota', 'routes', 'route', 'planeamento', 'plano', 'planorotas'] or ('rota' in ns and 'frota' not in ns)):
             df_rt = pd.read_excel(xls, sheet_name=s)
             if not df_rt.empty:
-                c_r_v = _match(df_rt.columns, ['Rota', 'Veiculo', 'Veículo', 'Vehicle', 'Route', 'Carro'])
+                c_r_v = _match(df_rt.columns, ['Rota', 'Veiculo', 'VeÃ­culo', 'Vehicle', 'Route', 'Carro'])
                 c_r_ord = _match(df_rt.columns, ['Ordem', 'Ordem_Paragem', 'Stop_Order', 'Seq'])
                 c_r_doc = _match(df_rt.columns, ['ID_Original', 'Doc_ID', 'Documento', 'Codigo_Cliente', 'Cod_Cliente', 'Doc'])
                 c_r_cli = _match(df_rt.columns, ['Cliente', 'Nome_Cliente', 'Nome'])
@@ -277,11 +277,11 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                 c_r_dep = _match(df_rt.columns, ['Saida', 'Hora_Saida_Prevista', 'Saida_Prevista', 'Hora_Saida'])
                 c_r_dist = _match(df_rt.columns, ['Distancia_KM', 'Distancia', 'KM', 'KM_Anterior'])
                 c_r_cum = _match(df_rt.columns, ['Distancia_Acumulada_KM', 'Distancia_Acumulada', 'Dist_Acum'])
-                c_r_obs = _match(df_rt.columns, ['Observacoes', 'Observações', 'Notas_Motorista', 'Notas'])
+                c_r_obs = _match(df_rt.columns, ['Observacoes', 'ObservaÃ§Ãµes', 'Notas_Motorista', 'Notas'])
                 c_r_vend = _match(df_rt.columns, ['Vendedor', 'vendedor', 'Comercial'])
                 c_r_tel = _match(df_rt.columns, ['Telefone', 'Telefone_Cliente', 'Contacto'])
-                c_r_win = _match(df_rt.columns, ['Janela_Horaria', 'Janela_Horária', 'Janela'])
-                c_r_wh = _match(df_rt.columns, ['Armazem', 'Armazém', 'Warehouse'])
+                c_r_win = _match(df_rt.columns, ['Janela_Horaria', 'Janela_HorÃ¡ria', 'Janela'])
+                c_r_wh = _match(df_rt.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse'])
 
                 for r_idx, r in df_rt.iterrows():
                     v_val = str(r[c_r_v]).strip() if c_r_v and pd.notna(r[c_r_v]) else "Por Distribuir"
@@ -352,7 +352,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                     
         payload = serialize_state(state_dict)
         fase_num = 3 if df_rt_imp is not None else (2 if fleet_dict else 1)
-        snap_name = f"Importação GeoRoutePlan ({datetime.now().strftime('%H:%M:%S')})"
+        snap_name = f"ImportaÃ§Ã£o GeoRoutePlan ({datetime.now().strftime('%H:%M:%S')})"
         cursor.execute(
             "INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)",
             (project_id, user_id, fase_num, snap_name, payload)
@@ -365,6 +365,8 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
 
 
 router = APIRouter(prefix="/geocoding", tags=["geocoding"])
+from backend.api.geocoding_tools import router as geocoding_tools_router
+router.include_router(geocoding_tools_router)
 
 
 
@@ -427,7 +429,7 @@ class DeliveryCorrection(BaseModel):
     vendedor: Optional[str] = ""
     valor_cobrar: Optional[float] = 0.0
     observacoes: Optional[str] = ""
-    armazem: Optional[str] = "Armazém Principal"
+    armazem: Optional[str] = "ArmazÃ©m Principal"
     rota: Optional[str] = "Por Distribuir"
     ordem: Optional[int] = 0
 
@@ -446,7 +448,7 @@ async def upload_file(file: UploadFile = File(...), current_user: UserResponse =
 
     if ext not in [".xlsx", ".xls", ".csv"]:
 
-        raise HTTPException(status_code=400, detail="Apenas ficheiros Excel (.xlsx, .xls) ou CSV são suportados.")
+        raise HTTPException(status_code=400, detail="Apenas ficheiros Excel (.xlsx, .xls) ou CSV sÃ£o suportados.")
 
         
 
@@ -536,7 +538,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
 
     if not file_path:
 
-        raise HTTPException(status_code=404, detail="Ficheiro temporário expirou ou não foi encontrado. Por favor faça upload novamente.")
+        raise HTTPException(status_code=404, detail="Ficheiro temporÃ¡rio expirou ou nÃ£o foi encontrado. Por favor faÃ§a upload novamente.")
 
         
 
@@ -546,7 +548,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
 
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
 
-        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
 
         
 
@@ -594,7 +596,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
 
             if col not in df.columns:
 
-                raise HTTPException(status_code=400, detail=f"Coluna mapeada '{col}' não encontrada no ficheiro.")
+                raise HTTPException(status_code=400, detail=f"Coluna mapeada '{col}' nÃ£o encontrada no ficheiro.")
 
                 
 
@@ -844,7 +846,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
         if os.path.exists(file_path):
             os.remove(file_path)
 
-        raise HTTPException(status_code=500, detail=f"Erro durante a geocodificação: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro durante a geocodificaÃ§Ã£o: {str(e)}")
 
 
 
@@ -884,7 +886,7 @@ def get_failure_reason(morada: str, cp: str, concelho: str, lat: float, lon: flo
 
     if not cp or cp.lower() in ["nan", "none", ""]:
 
-        reasons.append("Código Postal vazio")
+        reasons.append("CÃ³digo Postal vazio")
 
     else:
 
@@ -894,15 +896,15 @@ def get_failure_reason(morada: str, cp: str, concelho: str, lat: float, lon: flo
 
         if len(cp_clean) < 4:
 
-            reasons.append("Código Postal inválido (muito curto)")
+            reasons.append("CÃ³digo Postal invÃ¡lido (muito curto)")
 
         elif cp_clean[:4] in ['0000', '9999']:
 
-            reasons.append("Código Postal inválido (não existe)")
+            reasons.append("CÃ³digo Postal invÃ¡lido (nÃ£o existe)")
 
         elif not cp_clean.isdigit():
 
-            reasons.append("Código Postal inválido (formato incorreto)")
+            reasons.append("CÃ³digo Postal invÃ¡lido (formato incorreto)")
 
             
 
@@ -918,7 +920,7 @@ def get_failure_reason(morada: str, cp: str, concelho: str, lat: float, lon: flo
 
     if not reasons and has_data:
 
-        reasons.append("Endereço não encontrado em nenhuma fonte")
+        reasons.append("EndereÃ§o nÃ£o encontrado em nenhuma fonte")
 
     elif not reasons and not has_data:
 
@@ -990,14 +992,9 @@ def get_suggestions(
     try:
 
         from rapidfuzz import fuzz
+        from database import get_geo_db_connection
 
-        db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), DB_GEO_PATH)
-
-        conn = sqlite3.connect(db_path, timeout=15.0)
-
-        conn.row_factory = sqlite3.Row
-
-        conn.execute("PRAGMA busy_timeout=5000;")
+        conn = get_geo_db_connection()
 
         cursor = conn.cursor()
 
@@ -1129,7 +1126,7 @@ def get_deliveries(project_id: int, current_user: UserResponse = Depends(get_cur
 
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
 
-        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
 
         
 
@@ -1198,7 +1195,7 @@ def get_deliveries(project_id: int, current_user: UserResponse = Depends(get_cur
 
                     "motivo_falha": reason,
 
-                    "armazem": r["armazem"] if "armazem" in r.keys() else "Armazém Principal",
+                    "armazem": r["armazem"] if "armazem" in r.keys() else "ArmazÃ©m Principal",
                     "vendedor": r["vendedor"] if "vendedor" in r.keys() else "",
                     "telefone": r["telefone"] if "telefone" in r.keys() else "",
                     "tempo_descarga_min": r["tempo_descarga_min"] if "tempo_descarga_min" in r.keys() else 10,
@@ -1248,11 +1245,11 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
 
             if not row:
 
-                raise HTTPException(status_code=404, detail="Entrega não encontrada.")
+                raise HTTPException(status_code=404, detail="Entrega nÃ£o encontrada.")
 
             if row["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
 
-                raise HTTPException(status_code=403, detail="Não tem permissão para editar esta entrega.")
+                raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para editar esta entrega.")
 
                 
 
@@ -1291,11 +1288,9 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
             # Persistir / Enriquecer a Base de Dados Permanente (geocoding.db)
             if corr.latitude != 0.0 and corr.longitude != 0.0:
                 try:
-                    import sqlite3
                     from datetime import datetime
-                    with sqlite3.connect(DB_GEO_PATH, timeout=15.0) as geo_conn:
-                        geo_conn.execute("PRAGMA journal_mode=WAL;")
-                        geo_conn.execute("PRAGMA busy_timeout=5000;")
+                    from database import get_geo_db
+                    with get_geo_db() as geo_conn:
                         geo_cur = geo_conn.cursor()
                         cp_raw = str(corr.codigo_postal or "").strip()
                         cp4_str = cp_raw.split("-")[0].strip() if cp_raw else ""
@@ -1318,7 +1313,7 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
                         ))
                         geo_conn.commit()
                 except Exception as geo_err:
-                    print(f"[AVISO] Não foi possível persistir endereço em geocoding.db: {geo_err}")
+                    print(f"[AVISO] NÃ£o foi possÃ­vel persistir endereÃ§o em geocoding.db: {geo_err}")
 
             cursor.execute("SELECT e.projeto_id, e.codigo_cliente, e.nome_cliente, e.peso_kg, e.volume_m3, e.janela_inicio, e.janela_fim FROM entregas e WHERE e.id = ?", (delivery_id,))
             deliv_info = cursor.fetchone()
@@ -1453,7 +1448,7 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
 
                 
 
-            return {"status": "success", "message": "Geocodificação corrigida e guardada no sistema."}
+            return {"status": "success", "message": "GeocodificaÃ§Ã£o corrigida e guardada no sistema."}
 
     except HTTPException as he:
 
@@ -1483,7 +1478,7 @@ def export_geocoding_results(
 
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
 
-        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
 
         
 
@@ -1501,7 +1496,7 @@ def export_geocoding_results(
 
         if not rows:
 
-            raise HTTPException(status_code=400, detail="Não existem clientes carregados para exportar.")
+            raise HTTPException(status_code=400, detail="NÃ£o existem clientes carregados para exportar.")
 
             
 
@@ -1549,7 +1544,7 @@ def export_geocoding_results(
 
             if df_success.empty:
 
-                raise HTTPException(status_code=400, detail="Não existem clientes georreferenciados com sucesso para exportar.")
+                raise HTTPException(status_code=400, detail="NÃ£o existem clientes georreferenciados com sucesso para exportar.")
 
             with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
 
@@ -1565,7 +1560,7 @@ def export_geocoding_results(
 
             if df_failed.empty:
 
-                raise HTTPException(status_code=400, detail="Não existem falhas de georreferenciação para exportar.")
+                raise HTTPException(status_code=400, detail="NÃ£o existem falhas de georreferenciaÃ§Ã£o para exportar.")
 
                 
 
@@ -1635,7 +1630,7 @@ def export_geocoding_results(
 
         else:
 
-            raise HTTPException(status_code=400, detail="Tipo de exportação inválido.")
+            raise HTTPException(status_code=400, detail="Tipo de exportaÃ§Ã£o invÃ¡lido.")
 
             
 
@@ -1677,9 +1672,9 @@ def create_delivery_stop(project_id: int, deliv: DeliveryCreate, current_user: U
             cursor.execute("SELECT id, empresa_id FROM projetos WHERE id = ?", (project_id,))
             proj = cursor.fetchone()
             if not proj:
-                raise HTTPException(status_code=404, detail="Projeto não encontrado.")
+                raise HTTPException(status_code=404, detail="Projeto nÃ£o encontrado.")
             if proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
-                raise HTTPException(status_code=403, detail="Não tem permissão neste projeto.")
+                raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o neste projeto.")
             
             lat = float(deliv.latitude or 0.0)
             lon = float(deliv.longitude or 0.0)
@@ -1715,7 +1710,7 @@ def create_delivery_stop(project_id: int, deliv: DeliveryCreate, current_user: U
                 project_id, doc_id, nome, deliv.morada, deliv.codigo_postal,
                 deliv.concelho, float(deliv.peso_kg or 0.0), float(deliv.volume_m3 or 0.0),
                 deliv.janela_inicio or "08:00", deliv.janela_fim or "19:00",
-                deliv.observacoes or "", deliv.telefone or "", deliv.armazem or "Armazém Principal",
+                deliv.observacoes or "", deliv.telefone or "", deliv.armazem or "ArmazÃ©m Principal",
                 deliv.vendedor or "", float(deliv.valor_cobrar or 0.0), int(deliv.tempo_descarga_min or 10),
                 lat, lon, quality, fonte, deliv.morada, deliv.rota or "Por Distribuir",
                 int(deliv.ordem or 0), deliv.regras or ""
@@ -1767,9 +1762,9 @@ def delete_delivery(delivery_id: int, current_user: UserResponse = Depends(get_c
             row = cursor.fetchone()
             
             if not row:
-                raise HTTPException(status_code=404, detail="Entrega não encontrada.")
+                raise HTTPException(status_code=404, detail="Entrega nÃ£o encontrada.")
             if row["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
-                raise HTTPException(status_code=403, detail="Não tem permissão para eliminar esta entrega.")
+                raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para eliminar esta entrega.")
                 
             proj_id = row["projeto_id"]
             client_code = row["codigo_cliente"]
@@ -1836,364 +1831,3 @@ def delete_delivery(delivery_id: int, current_user: UserResponse = Depends(get_c
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/tools/georeference-services")
-async def tool_georeference_services(
-    file: UploadFile = File(...),
-    current_user: UserResponse = Depends(get_current_user)
-):
-    """
-    Ferramenta rápida autónoma para Mobiliário (ex: WinRoute Services.txt):
-    Recebe diretamente o ficheiro de clientes/serviços, georreferencia utilizando a base de dados local SQLite / OSM Low-Cost:
-      - Levantamentos (Colunas D a P):
-          * Morada: Coluna F (índice 5), CP: Coluna G (índice 6), Localidade: Coluna H (índice 7)
-          * Coluna J (índice 9): Longitude (negativa com vírgula, ex: -7,963959)
-          * Coluna K (índice 10): Latitude (positiva com vírgula, ex: 40,440134)
-      - Entregas (Colunas Q a AC):
-          * Morada: Coluna S (índice 18), CP: Coluna T (índice 19), Localidade: Coluna U (índice 20)
-          * Coluna W (índice 22): Longitude (negativa com vírgula, ex: -9,277294)
-          * Coluna X (índice 23): Latitude (positiva com vírgula, ex: 38,707527)
-    Devolve o ficheiro atualizado mantendo 100% da integridade e ordem de todas as restantes linhas e colunas.
-    """
-    content_bytes = await file.read()
-    if not content_bytes:
-        raise HTTPException(status_code=400, detail="Ficheiro vazio.")
-
-    # Detetar codificação (latin1, cp1252, utf-8-sig, utf-8)
-    decoded_text = None
-    detected_encoding = "latin1"
-    for enc in ["utf-8-sig", "utf-8", "cp1252", "latin1"]:
-        try:
-            decoded_text = content_bytes.decode(enc)
-            detected_encoding = enc
-            break
-        except Exception:
-            continue
-
-    if not decoded_text:
-        decoded_text = content_bytes.decode("latin1", errors="ignore")
-        detected_encoding = "latin1"
-
-    eol = "\r\n" if "\r\n" in decoded_text else "\n"
-    lines = decoded_text.splitlines()
-
-    root_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    db_path = os.path.join(root_dir, DB_GEO_PATH)
-    geocoder = WaterfallGeocoder(db_path, google_api_key=os.getenv("GOOGLE_MAPS_API_KEY", ""))
-
-    total_clients = 0
-    already_geocoded = 0
-    newly_geocoded = 0
-    not_found = 0
-
-    out_lines = []
-
-    for line in lines:
-        if not line.strip():
-            out_lines.append(line)
-            continue
-
-        parts = line.split("\t")
-        if len(parts) < 8:
-            out_lines.append(line)
-            continue
-
-        total_clients += 1
-        line_modified = False
-
-        # 1. Processar Levantamentos (Colunas D a P):
-        # Morada: F (5), CP: G (6), Localidade: H (7)
-        # Destino: Coluna J (9 = Longitude -), Coluna K (10 = Latitude +)
-        p_code = parts[3].strip() if len(parts) > 3 else ""
-        p_name = parts[4].strip() if len(parts) > 4 else ""
-        p_addr = parts[5].strip() if len(parts) > 5 else ""
-        p_cp = parts[6].strip() if len(parts) > 6 else ""
-        p_loc = parts[7].strip() if len(parts) > 7 else ""
-
-        if p_code or p_name or p_addr or p_cp:
-            curr_p_lon = parts[9].strip() if len(parts) > 9 else ""
-            curr_p_lat = parts[10].strip() if len(parts) > 10 else ""
-            has_p_coords = False
-
-            if curr_p_lon and curr_p_lat:
-                try:
-                    cplon = float(curr_p_lon.replace(',', '.'))
-                    cplat = float(curr_p_lat.replace(',', '.'))
-                    if cplon != 0 and cplat != 0:
-                        # Se estavam trocadas (positivo em J e negativo em K):
-                        if cplon > 0 and cplat < 0:
-                            cplon, cplat = cplat, cplon
-                            while len(parts) <= 10:
-                                parts.append("")
-                            parts[9] = f"{cplon:.6f}".replace('.', ',')
-                            parts[10] = f"{cplat:.6f}".replace('.', ',')
-                            line_modified = True
-                        has_p_coords = True
-                except Exception:
-                    has_p_coords = False
-
-            if has_p_coords:
-                already_geocoded += 1
-            elif p_addr or p_cp:
-                res = None
-                try:
-                    r_tuple = geocoder.resolve_address(p_addr, p_cp, p_loc, fast_mode=True)
-                    res = r_tuple[0] if isinstance(r_tuple, tuple) else r_tuple
-                except Exception:
-                    res = None
-
-                lat = res.get('lat') if res else None
-                lon = res.get('lon') if res else None
-
-                if lat and lon and float(lat) != 0 and float(lon) != 0:
-                    newly_geocoded += 1
-                    flat = float(lat)
-                    flon = float(lon)
-                    if flon > 0 and flat < 0:
-                        flon, flat = flat, flon
-                    elif flon > 0 and flat > 0 and flon < 30 and flat > 30:
-                        flon = -abs(flon)
-
-                    while len(parts) <= 10:
-                        parts.append("")
-                    parts[9] = f"{flon:.6f}".replace('.', ',')   # Coluna J = Longitude (-)
-                    parts[10] = f"{flat:.6f}".replace('.', ',')  # Coluna K = Latitude (+)
-                    line_modified = True
-                else:
-                    not_found += 1
-
-        # 2. Processar Entregas (Colunas Q a AC):
-        # Morada: S (18), CP: T (19), Localidade: U (20)
-        # Destino: Coluna W (22 = Longitude -), Coluna X (23 = Latitude +)
-        d_code = parts[16].strip() if len(parts) > 16 else ""
-        d_name = parts[17].strip() if len(parts) > 17 else ""
-        d_addr = parts[18].strip() if len(parts) > 18 else ""
-        d_cp = parts[19].strip() if len(parts) > 19 else ""
-        d_loc = parts[20].strip() if len(parts) > 20 else ""
-
-        if d_code or d_name or d_addr or d_cp:
-            curr_d_lon = parts[22].strip() if len(parts) > 22 else ""
-            curr_d_lat = parts[23].strip() if len(parts) > 23 else ""
-            has_d_coords = False
-
-            if curr_d_lon and curr_d_lat:
-                try:
-                    cdlon = float(curr_d_lon.replace(',', '.'))
-                    cdlat = float(curr_d_lat.replace(',', '.'))
-                    if cdlon != 0 and cdlat != 0:
-                        # Se estavam trocadas (positivo em W e negativo em X):
-                        if cdlon > 0 and cdlat < 0:
-                            cdlon, cdlat = cdlat, cdlon
-                            while len(parts) <= 23:
-                                parts.append("")
-                            parts[22] = f"{cdlon:.6f}".replace('.', ',')
-                            parts[23] = f"{cdlat:.6f}".replace('.', ',')
-                            line_modified = True
-                        has_d_coords = True
-                except Exception:
-                    has_d_coords = False
-
-            if has_d_coords:
-                already_geocoded += 1
-            elif d_addr or d_cp:
-                res = None
-                try:
-                    r_tuple = geocoder.resolve_address(d_addr, d_cp, d_loc, fast_mode=True)
-                    res = r_tuple[0] if isinstance(r_tuple, tuple) else r_tuple
-                except Exception:
-                    res = None
-
-                lat = res.get('lat') if res else None
-                lon = res.get('lon') if res else None
-
-                if lat and lon and float(lat) != 0 and float(lon) != 0:
-                    newly_geocoded += 1
-                    flat = float(lat)
-                    flon = float(lon)
-                    if flon > 0 and flat < 0:
-                        flon, flat = flat, flon
-                    elif flon > 0 and flat > 0 and flon < 30 and flat > 30:
-                        flon = -abs(flon)
-
-                    while len(parts) <= 23:
-                        parts.append("")
-                    parts[22] = f"{flon:.6f}".replace('.', ',')  # Coluna W = Longitude (-)
-                    parts[23] = f"{flat:.6f}".replace('.', ',')  # Coluna X = Latitude (+)
-                    line_modified = True
-                else:
-                    not_found += 1
-
-        out_lines.append("\t".join(parts) if line_modified else line)
-
-    out_content = eol.join(out_lines) + eol
-    encode_as = detected_encoding
-    out_bytes = out_content.encode(encode_as, errors="replace")
-
-    orig_fn = file.filename or "Services.txt"
-    safe_fn = orig_fn if orig_fn.startswith("Geo_") else f"Geo_{orig_fn}"
-
-    headers = {
-        "Content-Disposition": f'attachment; filename="{safe_fn}"',
-        "Access-Control-Expose-Headers": "Content-Disposition, X-Total-Count, X-Geocoded-Count, X-Already-Count, X-NotFound-Count",
-        "X-Total-Count": str(total_clients),
-        "X-Geocoded-Count": str(newly_geocoded),
-        "X-Already-Count": str(already_geocoded),
-        "X-NotFound-Count": str(not_found),
-    }
-
-    return StreamingResponse(
-        io.BytesIO(out_bytes),
-        media_type="text/plain; charset=" + encode_as,
-        headers=headers
-    )
-
-
-@router.post("/tools/georeference-alimentar")
-async def tool_georeference_alimentar(
-    file: UploadFile = File(...),
-    current_user: UserResponse = Depends(get_current_user)
-):
-    """
-    Ferramenta rápida autónoma para Distribuição Alimentar (ex: Auchan / El Corte Inglés / WinRoute pedidos.txt):
-    - Recebe o ficheiro de pedidos/clientes;
-    - Mantém intactas as linhas que já têm coordenadas preenchidas (corrigindo se vierem trocadas);
-    - Para as linhas sem coordenadas:
-        * Morada: Coluna W (índice 22)
-        * CP: Coluna X (índice 23)
-        * Localidade: Coluna Y (índice 24)
-        * Georreferencia com a base local Low-Cost (geocoding.db + OSM);
-        * Coluna AA (índice 26): Longitude (negativa, ex: -9,259000)
-        * Coluna AB (índice 27): Latitude (positiva, ex: 38,775761)
-    - Devolve o ficheiro com a codificação original e estrutura 100% preservada.
-    """
-    content_bytes = await file.read()
-    if not content_bytes:
-        raise HTTPException(status_code=400, detail="Ficheiro vazio.")
-
-    # Detetar codificação (latin1, cp1252, utf-8-sig, utf-8)
-    decoded_text = None
-    detected_encoding = "latin1"
-    for enc in ["utf-8-sig", "utf-8", "cp1252", "latin1"]:
-        try:
-            decoded_text = content_bytes.decode(enc)
-            detected_encoding = enc
-            break
-        except Exception:
-            continue
-
-    if not decoded_text:
-        decoded_text = content_bytes.decode("latin1", errors="ignore")
-        detected_encoding = "latin1"
-
-    eol = "\r\n" if "\r\n" in decoded_text else "\n"
-    lines = decoded_text.splitlines()
-
-    root_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    db_path = os.path.join(root_dir, DB_GEO_PATH)
-    geocoder = WaterfallGeocoder(db_path, google_api_key=os.getenv("GOOGLE_MAPS_API_KEY", ""))
-
-    total_clients = 0
-    already_geocoded = 0
-    newly_geocoded = 0
-    not_found = 0
-
-    out_lines = []
-
-    for line in lines:
-        if not line.strip():
-            out_lines.append(line)
-            continue
-
-        parts = line.split("\t")
-        if len(parts) < 25:
-            out_lines.append(line)
-            continue
-
-        total_clients += 1
-        line_modified = False
-
-        # Verificar se já tem coordenadas válidas na Coluna AA (26 = Lon) e Coluna AB (27 = Lat)
-        curr_lon = parts[26].strip() if len(parts) > 26 else ""
-        curr_lat = parts[27].strip() if len(parts) > 27 else ""
-
-        has_coords = False
-        if curr_lon and curr_lat:
-            try:
-                clon = float(curr_lon.replace(',', '.'))
-                clat = float(curr_lat.replace(',', '.'))
-                if clon != 0 and clat != 0:
-                    # Se estavam trocadas (positivo em AA e negativo em AB):
-                    if clon > 0 and clat < 0:
-                        clon, clat = clat, clon
-                        while len(parts) <= 27:
-                            parts.append("")
-                        parts[26] = f"{clon:.6f}".replace('.', ',')
-                        parts[27] = f"{clat:.6f}".replace('.', ',')
-                        line_modified = True
-                    has_coords = True
-            except Exception:
-                has_coords = False
-
-        if has_coords:
-            already_geocoded += 1
-            out_lines.append("\t".join(parts) if line_modified else line)
-            continue
-
-        # Extrair dados de endereço: Coluna W (22), X (23), Y (24)
-        addr = parts[22].strip() if len(parts) > 22 else ""
-        cp = parts[23].strip() if len(parts) > 23 else ""
-        loc = parts[24].strip() if len(parts) > 24 else ""
-
-        res = None
-        try:
-            r_tuple = geocoder.resolve_address(addr, cp, loc, fast_mode=True)
-            res = r_tuple[0] if isinstance(r_tuple, tuple) else r_tuple
-        except Exception:
-            res = None
-
-        lat = res.get('lat') if res else None
-        lon = res.get('lon') if res else None
-
-        if lat and lon and float(lat) != 0 and float(lon) != 0:
-            newly_geocoded += 1
-            flat = float(lat)
-            flon = float(lon)
-            if flon > 0 and flat < 0:
-                flon, flat = flat, flon
-            elif flon > 0 and flat > 0 and flon < 30 and flat > 30:
-                flon = -abs(flon)
-
-            lon_str = f"{flon:.6f}".replace('.', ',')
-            lat_str = f"{flat:.6f}".replace('.', ',')
-
-            # Garantir colunas suficientes até AB (27)
-            while len(parts) <= 27:
-                parts.append("")
-
-            parts[26] = lon_str  # Coluna AA = Longitude (-)
-            parts[27] = lat_str  # Coluna AB = Latitude (+)
-            out_lines.append("\t".join(parts))
-        else:
-            not_found += 1
-            out_lines.append(line)
-
-    out_content = eol.join(out_lines) + eol
-    encode_as = detected_encoding
-    out_bytes = out_content.encode(encode_as, errors="replace")
-
-    orig_fn = file.filename or "Pedidos.txt"
-    safe_fn = orig_fn if orig_fn.startswith("Geo_") else f"Geo_{orig_fn}"
-
-    headers = {
-        "Content-Disposition": f'attachment; filename="{safe_fn}"',
-        "Access-Control-Expose-Headers": "Content-Disposition, X-Total-Count, X-Geocoded-Count, X-Already-Count, X-NotFound-Count",
-        "X-Total-Count": str(total_clients),
-        "X-Geocoded-Count": str(newly_geocoded),
-        "X-Already-Count": str(already_geocoded),
-        "X-NotFound-Count": str(not_found),
-    }
-
-    return StreamingResponse(
-        io.BytesIO(out_bytes),
-        media_type="text/plain; charset=" + encode_as,
-        headers=headers
-    )

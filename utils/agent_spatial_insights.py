@@ -14,14 +14,10 @@ def get_cp_centroids_cache(db_path: str = None) -> Dict[str, tuple]:
     if _CP_CENTROIDS_CACHE is not None:
         return _CP_CENTROIDS_CACHE
     
-    path = db_path or DB_GEO_PATH
-    if not os.path.exists(path) and os.path.exists("/app/data/geocoding.db"):
-        path = "/app/data/geocoding.db"
-
     cache = {}
     try:
-        conn = sqlite3.connect(path, timeout=15.0)
-        conn.execute("PRAGMA busy_timeout=5000;")
+        from database import get_geo_db_connection
+        conn = get_geo_db_connection(db_path)
         c = conn.cursor()
         c.execute("SELECT CP4, AVG(LATITUDE), AVG(LONGITUDE) FROM pt_addresses WHERE LATITUDE != 0 AND LONGITUDE != 0 GROUP BY CP4")
         for row in c.fetchall():
