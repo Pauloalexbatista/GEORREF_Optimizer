@@ -122,8 +122,8 @@ export const api = {
   },
 };
 
-export async function runSolverAsync(payload: { project_id: number; params: Record<string, any> }, pollIntervalMs = 1000): Promise<any> {
-  const startRes = await api.post("/api/solver/solve-async", payload);
+async function _pollSolverJob(startEndpoint: string, payload: { project_id: number; params: Record<string, any> }, pollIntervalMs = 1000): Promise<any> {
+  const startRes = await api.post(startEndpoint, payload);
   const jobId = startRes?.job_id;
   if (!jobId) {
     return startRes;
@@ -138,6 +138,14 @@ export async function runSolverAsync(payload: { project_id: number; params: Reco
       throw new Error(statusRes.error || "Erro durante a otimização de rotas.");
     }
   }
+}
+
+export async function runSolverAsync(payload: { project_id: number; params: Record<string, any> }, pollIntervalMs = 1000): Promise<any> {
+  return _pollSolverJob("/api/solver/solve-async", payload, pollIntervalMs);
+}
+
+export async function runCompareAsync(payload: { project_id: number; params: Record<string, any> }, pollIntervalMs = 1000): Promise<any> {
+  return _pollSolverJob("/api/solver/compare-async", payload, pollIntervalMs);
 }
 
 export default api;

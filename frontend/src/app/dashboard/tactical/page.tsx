@@ -25,8 +25,9 @@ import { normalizeVehicleVolume, normalizeStopVolume } from "@/utils/cargoPackin
 import { useProjects } from "@/context/ProjectContext";
 import { useAgentChat } from "@/context/AgentChatContext";
 
-import { apiRequest, api, runSolverAsync } from "@/utils/api";
-import { formatMinSec, computeRoutePeakLoad } from "@/utils/tacticalHelpers";
+import { apiRequest, api, runSolverAsync, runCompareAsync } from "@/utils/api";
+import { formatMinSec, computeRoutePeakLoad, computeVehicleEfficiency } from "@/utils/tacticalHelpers";
+import StrategyComparisonModal, { ComparisonSide } from "@/components/StrategyComparisonModal";
 
 import { useI18n } from "@/context/I18nContext";
 
@@ -122,6 +123,70 @@ export default function TacticalPage() {
 
 
   const [solvingSeconds, setSolvingSeconds] = useState(0);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [comparingStrategies, setComparingStrategies] = useState(false);
+  const [applyingComparison, setApplyingComparison] = useState(false);
+  const [compareClusters, setCompareClusters] = useState<ComparisonSide | null>(null);
+  const [compareMinKm, setCompareMinKm] = useState<ComparisonSide | null>(null);
+
+  const handleCompareStrategies = async () => {
+    if (!selectedProject) return;
+    setPlanningModalOpen(false);
+    setComparingStrategies(true);
+    setSolving(true);
+    setSolvingSeconds(0);
+    const timer = setInterval(() => setSolvingSeconds((s) => s + 1), 1000);
+    try {
+      const res = await runCompareAsync({
+        project_id: selectedProject.id,
+        params: {
+          balance_load: loadMode === "balanced",
+          max_route_duration: maxTravelTime,
+          respect_time_windows: respectWindows,
+          warehouse_filter: selectedWarehouseFilter,
+          time_limit_seconds: 40,
+        },
+      });
+      setCompareClusters(res.clusters);
+      setCompareMinKm(res.min_km);
+      setCompareModalOpen(true);
+    } catch (err: any) {
+      alert(err.message || "Erro ao comparar estratégias.");
+    } finally {
+      clearInterval(timer);
+      setComparingStrategies(false);
+      setSolving(false);
+    }
+  };
+
+  const handleApplyComparison = async (chosenStrategy: "clusters" | "min_km", side: ComparisonSide) => {
+    if (!selectedProject) return;
+    setApplyingComparison(true);
+    try {
+      await apiRequest("/api/solver/apply-solution", {
+        method: "POST",
+        body: JSON.stringify({
+          project_id: selectedProject.id,
+          routes: side.routes,
+          params: {
+            strategy: chosenStrategy,
+            balance_load: loadMode === "balanced",
+            max_route_duration: maxTravelTime,
+            respect_time_windows: respectWindows,
+            warehouse_filter: selectedWarehouseFilter,
+          },
+        }),
+      });
+      setStrategy(chosenStrategy);
+      setRoutes(side.routes);
+      setCompareModalOpen(false);
+      await loadTacticalData();
+    } catch (err: any) {
+      alert(err.message || "Erro ao aplicar solução escolhida.");
+    } finally {
+      setApplyingComparison(false);
+    }
+  };
 
   const [auditData, setAuditData] = useState<{
 
@@ -3742,25 +3807,47 @@ export default function TacticalPage() {
 
                 </div>
 
-                <button
+                <div className="flex flex-wrap items-center gap-2">
 
-                  type="button"
+                  <button
 
-                  onClick={() => {
+                    type="button"
 
-                    setPlanningModalOpen(false);
+                    onClick={handleCompareStrategies}
 
-                    executeWarehousePipeline(selectedWarehouseFilter);
+                    disabled={solving || comparingStrategies || vehicles.length === 0}
 
-                  }}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md transition-all flex items-center space-x-1.5 cursor-pointer disabled:opacity-50"
 
-                  disabled={solving || vehicles.length === 0}
+                    title="Calcula Zonas e Mínimos KM e mostra uma tabela comparativa para escolher o melhor"
 
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
+                  >
 
-                >
+                    <span>⚖️</span>
 
-                  <span>🚀</span>
+                    <span>Comparar Ambas</span>
+
+                  </button>
+
+                  <button
+
+                    type="button"
+
+                    onClick={() => {
+
+                      setPlanningModalOpen(false);
+
+                      executeWarehousePipeline(selectedWarehouseFilter);
+
+                    }}
+
+                    disabled={solving || vehicles.length === 0}
+
+                    className="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/30 transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
+
+                  >
+
+                    <span>🚀</span>
 
                     <span>
 
@@ -3772,7 +3859,9 @@ export default function TacticalPage() {
 
                     </span>
 
-                </button>
+                  </button>
+
+                </div>
 
               </div>
 
@@ -4587,6 +4676,19 @@ export default function TacticalPage() {
 
 
                       const totalDurationStr = allStops.length > 0 ? calculateDurationString(startTimeStr, returnArrivalTimeStr) : "0h 0m";
+                      const loadPctForEff = hasCaixas && maxCx > 0 ? Math.round((totalCx / maxCx) * 100) : Math.max(kgPct, volPct);
+                      const effInfo = !isPending && !isEmptyVehicle ? computeVehicleEfficiency({
+                        stopsCount: allStops.length,
+                        maxStops: vConfig?.max_entregas || 30,
+                        loadPct: loadPctForEff,
+                        startTimeStr,
+                        endTimeStr: returnArrivalTimeStr,
+                        shiftStartStr: vConfig?.horario_inicio,
+                        shiftEndStr: vConfig?.horario_fim,
+                        totalRouteKm,
+                        costPerKm: vConfig?.custo_km,
+                        costPerHour: vConfig?.custo_hora,
+                      }) : null;
 
                       const routeAudit = auditData?.routes_status?.[routeName];
 
@@ -4730,11 +4832,29 @@ export default function TacticalPage() {
 
 
 
-                            {/* Duração */}
+                            {/* Duração & Aproveitamento */}
 
                             <td className="py-2.5 px-3 font-mono text-[11px] text-zinc-300">
 
-                              {!isPending && !isEmptyVehicle ? totalDurationStr : "--"}
+                              {!isPending && !isEmptyVehicle ? (
+                                <div className="flex flex-col gap-0.5">
+                                  <span>{totalDurationStr}</span>
+                                  {effInfo && (
+                                    <span
+                                      className={`text-[9.5px] font-sans font-bold px-1.5 py-0.5 rounded w-fit border ${
+                                        effInfo.utilizationPct >= 75
+                                          ? "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700/60"
+                                          : effInfo.utilizationPct >= 40
+                                          ? "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700/60"
+                                          : "bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-700/60"
+                                      }`}
+                                      title={`Aproveitamento pelo Gargalo (${effInfo.bottleneck}): Carga ${effInfo.loadPct}% | Tempo ${effInfo.timePct}% | Paragens ${effInfo.stopsPct}% | ${effInfo.kmPerStop} km/ent. | ${effInfo.stopsPerHour} ent./h${effInfo.hasExplicitCost ? ` | Custo est.: ${effInfo.estimatedCostEur.toFixed(2)} €` : ""}`}
+                                    >
+                                      {effInfo.utilizationPct >= 75 ? "🟢" : effInfo.utilizationPct >= 40 ? "🟡" : "🔴"} {effInfo.utilizationPct}% · {effInfo.bottleneck}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : "--"}
 
                             </td>
 
@@ -6720,6 +6840,15 @@ export default function TacticalPage() {
 
           }}
 
+        />
+
+        <StrategyComparisonModal
+          isOpen={compareModalOpen}
+          applying={applyingComparison}
+          clustersResult={compareClusters}
+          minKmResult={compareMinKm}
+          onClose={() => setCompareModalOpen(false)}
+          onApply={handleApplyComparison}
         />
 
 

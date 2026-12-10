@@ -410,3 +410,112 @@ def get_depot_coords(warehouses_df, wh_name=None):
         print(f"Notice in get_depot_coords: {e}")
     return 38.6593, -9.1758
 
+
+
+class ApplySolutionRequest(BaseModel):
+    project_id: int
+    routes: List[Dict[str, Any]]
+    params: Dict[str, Any] = {}
+
+
+def compute_plan_efficiency_metrics(routes_list: List[Dict[str, Any]], fleet_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Calcula métricas de aproveitamento real pelo gargalo (Carga, Tempo de Turno, Paragens)
+    e custos operacionais opcionais (apenas quando configurados na frota).
+    """
+    by_route: Dict[str, List[Dict[str, Any]]] = {}
+    pending_count = 0
+    assigned_count = 0
+
+    for r in routes_list:
+        r_name = str(r.get("Rota") or "").strip()
+        if is_pending_route(r_name):
+            pending_count += 1
+        else:
+            assigned_count += 1
+            by_route.setdefault(r_name, []).append(r)
+
+    per_vehicle: Dict[str, Dict[str, Any]] = {}
+    total_km = 0.0
+    total_duration_min = 0
+    total_cost_eur = 0.0
+    has_explicit_costs = False
+    util_values: List[float] = []
+    underutilized_count = 0
+
+    for r_name, stops in by_route.items():
+        base_name = r_name.replace(" (Volta 2)", "").strip()
+        v_cfg = fleet_dict.get(r_name) or fleet_dict.get(base_name) or {}
+
+        cap_kg = float(v_cfg.get("capacity") or v_cfg.get("capacity_kg") or 0.0)
+        cap_cx = float(v_cfg.get("cap_cx_total") or 0.0)
+        max_stops = int(v_cfg.get("max_entregas") or 30)
+        shift_start = parse_time_to_minutes(str(v_cfg.get("start_time") or "08:00"), 480)
+        shift_end = parse_time_to_minutes(str(v_cfg.get("end_time") or "18:00"), 1080)
+        shift_dur_min = max(60, shift_end - shift_start)
+
+        route_km = max((float(s.get("Dist_Acum") or 0.0) for s in stops), default=0.0)
+        dep_min = parse_time_to_minutes(str(stops[0].get("Hora_Partida_Armazem") or ""), shift_start)
+        last_sa = parse_time_to_minutes(str(stops[-1].get("Saida") or ""), dep_min)
+        ret_min = parse_time_to_minutes(str(stops[-1].get("Hora_Regresso_Armazem") or ""), last_sa)
+        dur_min = max(0, ret_min - dep_min)
+
+        sum_kg = sum(float(s.get("Peso_KG") or 0.0) for s in stops)
+        sum_cx = sum(float(s.get("Total_Cx") or 0.0) for s in stops)
+
+        if cap_cx > 0 and sum_cx > 0:
+            load_pct = min(100.0, (sum_cx / cap_cx) * 100.0)
+        elif cap_kg > 0 and sum_kg > 0:
+            load_pct = min(100.0, (sum_kg / cap_kg) * 100.0)
+        else:
+            load_pct = 0.0
+
+        time_pct = min(100.0, (dur_min / shift_dur_min) * 100.0) if shift_dur_min > 0 else 0.0
+        stops_pct = min(100.0, (len(stops) / max_stops) * 100.0) if max_stops > 0 else 0.0
+
+        candidates = [("Carga", load_pct), ("Tempo", time_pct), ("Paragens", stops_pct)]
+        bottleneck, util_pct = max(candidates, key=lambda x: x[1])
+        util_round = round(util_pct, 1)
+
+        if util_round < 40.0:
+            underutilized_count += 1
+        util_values.append(util_round)
+
+        cost_km = float(v_cfg.get("cost_per_km") or 0.0)
+        cost_hr = float(v_cfg.get("cost_per_hour") or 0.0)
+        if cost_km > 0 or cost_hr > 0:
+            has_explicit_costs = True
+        route_cost = round(route_km * cost_km + (dur_min / 60.0) * cost_hr, 2)
+
+        total_km += route_km
+        total_duration_min += dur_min
+        total_cost_eur += route_cost
+
+        per_vehicle[r_name] = {
+            "stops": len(stops),
+            "km": round(route_km, 1),
+            "duration_min": dur_min,
+            "utilization_pct": util_round,
+            "bottleneck": bottleneck,
+            "load_pct": round(load_pct, 1),
+            "time_pct": round(time_pct, 1),
+            "stops_pct": round(stops_pct, 1),
+            "km_per_stop": round(route_km / len(stops), 1) if stops else 0.0,
+            "stops_per_hour": round(len(stops) / (dur_min / 60.0), 1) if dur_min > 0 else 0.0,
+            "estimated_cost_eur": route_cost,
+        }
+
+    avg_util = round(sum(util_values) / len(util_values), 1) if util_values else 0.0
+    return {
+        "vehicles_used": len(by_route),
+        "assigned_count": assigned_count,
+        "pending_count": pending_count,
+        "total_km": round(total_km, 1),
+        "total_duration_min": total_duration_min,
+        "avg_utilization_pct": avg_util,
+        "underutilized_count": underutilized_count,
+        "has_costs": has_explicit_costs and total_cost_eur > 0,
+        "total_cost_eur": round(total_cost_eur, 2),
+        "cost_per_delivery_eur": round(total_cost_eur / assigned_count, 2) if assigned_count > 0 else 0.0,
+        "per_vehicle": per_vehicle,
+    }

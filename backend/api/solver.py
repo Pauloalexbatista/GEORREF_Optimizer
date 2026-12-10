@@ -28,6 +28,7 @@ from backend.api.solver_helpers import (
     _pick_first_valid, diagnose_unassigned_delivery, clean_num, clean_int, sanitize_json_data,
     SolverRequest, ReorderRequest, ReassignRequest, BulkReassignSelectionItem,
     BulkReassignSelectionRequest, BulkReassignRouteRequest, ResetAllRoutesRequest, OptimizeRouteRequest,
+    ApplySolutionRequest, compute_plan_efficiency_metrics,
     haversine_distance, is_pending_route, format_time_slot, format_time_window_display,
     parse_time_to_minutes, minutes_to_time_str, parse_time_window_str,
     extract_fleet_dict, get_depot_coords,
@@ -379,6 +380,78 @@ def sequence_route_with_time_windows(
         vehicle_cap_kg=v_cap_kg,
         vehicle_cap_vol=v_cap_vol
     )
+
+@router.post("/compare-async")
+def run_solver_compare_async(req: SolverRequest, current_user: UserResponse = Depends(get_current_user)):
+    proj = get_projeto(req.project_id)
+    if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
+
+    def _run_both():
+        p_clusters = dict(req.params or {})
+        p_clusters["strategy"] = "clusters"
+        p_clusters["dry_run"] = True
+        res_clusters = run_solver(SolverRequest(project_id=req.project_id, params=p_clusters), current_user)
+
+        p_min_km = dict(req.params or {})
+        p_min_km["strategy"] = "min_km"
+        p_min_km["dry_run"] = True
+        res_min_km = run_solver(SolverRequest(project_id=req.project_id, params=p_min_km), current_user)
+
+        return sanitize_json_data({
+            "status": "success",
+            "clusters": res_clusters,
+            "min_km": res_min_km,
+        })
+
+    job_id = submit_solver_job(
+        empresa_id=proj["empresa_id"],
+        project_id=req.project_id,
+        fn=_run_both,
+    )
+    return {"job_id": job_id, "status": "queued"}
+
+
+@router.post("/apply-solution")
+def apply_solver_solution(req: ApplySolutionRequest, current_user: UserResponse = Depends(get_current_user)):
+    proj = get_projeto(req.project_id)
+    if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
+
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT payload_json FROM snapshots WHERE projeto_id = ? ORDER BY id DESC LIMIT 1", (req.project_id,))
+        row = cursor.fetchone()
+        state_dict = deserialize_state(row["payload_json"]) if (row and row["payload_json"]) else {}
+
+        df_routes = pd.DataFrame(req.routes)
+        state_dict["routes_solution"] = df_routes
+        if req.params:
+            state_dict["optimization_params"] = req.params
+        payload = serialize_state(state_dict)
+        strategy_label = "Zonas" if req.params.get("strategy") == "clusters" else "Mínimos KM"
+        snapshot_name = f"Otimização VRP ({strategy_label} · {datetime.now().strftime('%H:%M:%S')})"
+        cursor.execute(
+            "INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)",
+            (req.project_id, current_user.id, 3, snapshot_name, payload),
+        )
+        for r in req.routes:
+            r_id = r.get("id") or r.get("ID_Original")
+            if r_id:
+                cursor.execute(
+                    "UPDATE entregas SET rota = ?, ordem_paragem = ?, estado_planeamento = ?, motivo_pendencia = ? WHERE id = ? AND projeto_id = ?",
+                    (
+                        str(r.get("Rota", "Por Distribuir")),
+                        int(r.get("Ordem", 0) or 0),
+                        str(r.get("Estado_Planeamento", "Atribuído")),
+                        str(r.get("Motivo_Pendencia", "")),
+                        r_id,
+                        req.project_id,
+                    ),
+                )
+        conn.commit()
+    return {"status": "success"}
+
 
 @router.post("/solve-async")
 def run_solver_async(req: SolverRequest, current_user: UserResponse = Depends(get_current_user)):
@@ -1428,45 +1501,50 @@ def run_solver(req: SolverRequest, current_user: UserResponse = Depends(get_curr
             })
             pending_order += 1
             
-        # 8. Save snapshot with optimized solution and sync to SQLite entregas table
-        df_routes = pd.DataFrame(routes_list)
-        state_dict["routes_solution"] = df_routes
-        state_dict["fleet_config_used"] = fleet_dict
-        state_dict["warehouses_used"] = warehouses_df
-        state_dict["optimization_params"] = req.params
-        
-        payload = serialize_state(state_dict)
-        snapshot_name = f"Otimização VRP ({datetime.now().strftime('%H:%M:%S')})"
-        user_id = current_user.id
-        
-        with get_db() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                "INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)",
-                (req.project_id, user_id, 3, snapshot_name, payload)
-            )
-            # Sync optimized route and stop order into SQLite table 'entregas'
-            for r in routes_list:
-                r_id = r.get("id") or r.get("ID_Original")
-                if r_id:
-                    cursor.execute(
-                        "UPDATE entregas SET rota = ?, ordem_paragem = ?, estado_planeamento = ?, motivo_pendencia = ? WHERE id = ? AND projeto_id = ?",
-                        (
-                            str(r.get("Rota", "Por Distribuir")),
-                            int(r.get("Ordem", 0)),
-                            str(r.get("Estado_Planeamento", "Atribuído")),
-                            str(r.get("Motivo_Pendencia", "")),
-                            r_id,
-                            req.project_id
+        # 8. Save snapshot with optimized solution and sync to SQLite entregas table (unless dry_run)
+        dry_run = bool(req.params.get("dry_run", False))
+        eff_metrics = compute_plan_efficiency_metrics(routes_list, fleet_dict)
+
+        if not dry_run:
+            df_routes = pd.DataFrame(routes_list)
+            state_dict["routes_solution"] = df_routes
+            state_dict["fleet_config_used"] = fleet_dict
+            state_dict["warehouses_used"] = warehouses_df
+            state_dict["optimization_params"] = req.params
+
+            payload = serialize_state(state_dict)
+            snapshot_name = f"Otimização VRP ({datetime.now().strftime('%H:%M:%S')})"
+            user_id = current_user.id
+
+            with get_db() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)",
+                    (req.project_id, user_id, 3, snapshot_name, payload)
+                )
+                # Sync optimized route and stop order into SQLite table 'entregas'
+                for r in routes_list:
+                    r_id = r.get("id") or r.get("ID_Original")
+                    if r_id:
+                        cursor.execute(
+                            "UPDATE entregas SET rota = ?, ordem_paragem = ?, estado_planeamento = ?, motivo_pendencia = ? WHERE id = ? AND projeto_id = ?",
+                            (
+                                str(r.get("Rota", "Por Distribuir")),
+                                int(r.get("Ordem", 0)),
+                                str(r.get("Estado_Planeamento", "Atribuído")),
+                                str(r.get("Motivo_Pendencia", "")),
+                                r_id,
+                                req.project_id
+                            )
                         )
-                    )
-            conn.commit()
-            
+                conn.commit()
+
         resp_obj = {
             "status": "success",
             "routes": routes_list,
             "vehicles": vehicle_names,
             "quality_metrics": result.get("quality_metrics", {}) if "result" in locals() and isinstance(result, dict) else {},
+            "efficiency_metrics": eff_metrics,
             "telemetry": wh_telemetry if "wh_telemetry" in locals() else []
         }
         return sanitize_json_data(resp_obj)

@@ -142,6 +142,10 @@ export interface VehicleData {
 
   custo_km: number;
 
+  custo_hora?: number;
+
+  max_entregas?: number;
+
   velocidade_media: number;
 
   horario_inicio: string;
@@ -784,4 +788,85 @@ export function computeRoutePeakLoad(stopsArr: RouteNode[]): {
   });
 
   return { peakKg, peakVol, initKg, initVol };
+}
+
+
+export interface VehicleEfficiencyInfo {
+  utilizationPct: number;
+  bottleneck: "Carga" | "Tempo" | "Paragens";
+  loadPct: number;
+  timePct: number;
+  stopsPct: number;
+  kmPerStop: number;
+  stopsPerHour: number;
+  estimatedCostEur: number;
+  hasExplicitCost: boolean;
+}
+
+export function computeVehicleEfficiency(params: {
+  stopsCount: number;
+  maxStops: number;
+  loadPct: number;
+  startTimeStr: string;
+  endTimeStr: string;
+  shiftStartStr?: string;
+  shiftEndStr?: string;
+  totalRouteKm: number;
+  costPerKm?: number;
+  costPerHour?: number;
+}): VehicleEfficiencyInfo {
+  const parseMin = (t?: string, def = 480) => {
+    if (!t) return def;
+    const clean = String(t).replace("+1d", "").replace("+2d", "").trim().slice(0, 5);
+    const parts = clean.split(":");
+    if (parts.length < 2) return def;
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1], 10);
+    return Number.isNaN(h) || Number.isNaN(m) ? def : h * 60 + m;
+  };
+
+  const depMin = parseMin(params.startTimeStr, 480);
+  const retMin = parseMin(params.endTimeStr, depMin);
+  const durMin = Math.max(0, retMin - depMin);
+
+  const sStart = parseMin(params.shiftStartStr, 480);
+  const sEnd = parseMin(params.shiftEndStr, 1080);
+  const shiftDur = Math.max(60, sEnd - sStart);
+
+  const loadPct = Math.min(100, Math.max(0, Math.round(params.loadPct || 0)));
+  const timePct = Math.min(100, Math.max(0, Math.round((durMin / shiftDur) * 100)));
+  const stopsPct =
+    params.maxStops > 0
+      ? Math.min(100, Math.max(0, Math.round((params.stopsCount / params.maxStops) * 100)))
+      : 0;
+
+  let bottleneck: "Carga" | "Tempo" | "Paragens" = "Carga";
+  let utilizationPct = loadPct;
+  if (timePct > utilizationPct) {
+    utilizationPct = timePct;
+    bottleneck = "Tempo";
+  }
+  if (stopsPct > utilizationPct) {
+    utilizationPct = stopsPct;
+    bottleneck = "Paragens";
+  }
+
+  const cKm = Number(params.costPerKm || 0);
+  const cHr = Number(params.costPerHour || 0);
+  const hasExplicitCost = cKm > 0 || cHr > 0;
+  const estimatedCostEur = hasExplicitCost
+    ? Number((params.totalRouteKm * cKm + (durMin / 60) * cHr).toFixed(2))
+    : 0;
+
+  return {
+    utilizationPct,
+    bottleneck,
+    loadPct,
+    timePct,
+    stopsPct,
+    kmPerStop: params.stopsCount > 0 ? Number((params.totalRouteKm / params.stopsCount).toFixed(1)) : 0,
+    stopsPerHour: durMin > 0 ? Number((params.stopsCount / (durMin / 60)).toFixed(1)) : 0,
+    estimatedCostEur,
+    hasExplicitCost,
+  };
 }
