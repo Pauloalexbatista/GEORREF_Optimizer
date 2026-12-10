@@ -318,11 +318,11 @@ class AdvancedRouteOptimizer:
 
             routing.SetArcCostEvaluatorOfVehicle(arc_cb_cache[cache_key], v)
 
-        # 2. Fixed Vehicle Cost: Se balance_load for True, não penalizamos o uso de mais viaturas
-        # As 2ªs Voltas têm um ligeiro acréscimo de custo fixo para priorizar sempre o enchimento da 1ª Volta
+        # 2. Fixed Vehicle Cost: Minimizar sempre o número de viaturas necessárias
+        # Mesmo em modo equilibrado, nunca abrir viaturas desnecessárias quando a carga cabe em menos carros.
+        # As 2ªs Voltas têm um ligeiro acréscimo de custo fixo para priorizar sempre o enchimento da 1ª Volta.
         v2_indices = {v2 for _, v2, _ in (multi_trip_pairs or [])}
-        # Frotas: penalização de 500 km por viatura ativada para garantir minimização máxima de viaturas
-        BASE_FIXED_COST = 0 if balance_load else 500000
+        BASE_FIXED_COST = 250000 if balance_load else 500000
         for v in range(num_vehicles):
             fc = BASE_FIXED_COST + (50000 if v in v2_indices else 0)
             routing.SetFixedCostOfVehicle(fc, v)
@@ -1051,8 +1051,8 @@ class AdvancedRouteOptimizer:
 
             return False, float("inf"), None
 
-        # Compression & Fusion Loop (Apenas ativo quando NÃO se pede balanceamento de frota)
-        changed = not balance_load
+        # Compression & Fusion Loop: absorver sempre rotas desnecessárias (e micro-rotas mesmo em modo equilibrado)
+        changed = True
         while changed and (time.time() - t_post_start) < (MAX_POST_SEC * 0.45):
             changed = False
             active_indices = [v for v, r in enumerate(routes) if len(r) > 0]
@@ -1062,6 +1062,8 @@ class AdvancedRouteOptimizer:
             for donor_v in sorted_candidates:
                 donor_stops = list(routes[donor_v])
                 if not donor_stops:
+                    continue
+                if balance_load and len(donor_stops) > 3:
                     continue
 
                 # Agrupar paragens da rota doadora em unidades atómicas (par [From, To] ou simples [n])
@@ -1286,9 +1288,9 @@ class AdvancedRouteOptimizer:
                 ls_improved = False
                 ls_iter += 1
                 active_vs = [v for v in range(num_vehicles) if len(routes[v]) > 0]
-                # A. Inter-Route Relocate (1-0): mover 1 paragem simples de v_a para v_b se reduzir a distância global
+                # A. Inter-Route Relocate (1-0): mover 1 paragem simples de v_a para v_b se reduzir a distância global (e eliminar micro-rotas)
                 for v_a in active_vs:
-                    if len(routes[v_a]) <= 1 and not balance_load:
+                    if len(routes[v_a]) == 0:
                         continue
                     state_ls = {v: list(routes[v]) for v in range(num_vehicles)}
                     ok_a0, dist_a0 = evaluate_feasibility(v_a, routes[v_a], state_ls)
@@ -1313,7 +1315,7 @@ class AdvancedRouteOptimizer:
                             v_max_b = vehicle_max_stops[v_b] if vehicle_max_stops and v_b < len(vehicle_max_stops) else 30
                             if len(routes[v_b]) + 1 > v_max_b:
                                 continue
-                            if balance_load and len(routes[v_b]) >= len(routes[v_a]):
+                            if balance_load and len(routes[v_a]) > 2 and len(routes[v_b]) >= len(routes[v_a]):
                                 continue
                             ok_ins_b, added_b, seq_b = _try_insert_unit(v_b, routes[v_b], [node_m], state_ls)
                             if ok_ins_b and seq_b is not None:
