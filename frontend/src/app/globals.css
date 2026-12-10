@@ -103,25 +103,6 @@ html.light .text-zinc-600 {
   color: #475569 !important;
 }
 
-/* Light mode contrast for amber/yellow and emerald/green badges and timings */
-html.light .text-amber-300,
-html.light .text-amber-400,
-html.light .text-yellow-300,
-html.light .text-yellow-400 {
-  color: #92400e !important;
-}
-
-html.light .text-emerald-300:not(.bg-emerald-950):not(.bg-emerald-900):not(.bg-emerald-800),
-html.light .text-emerald-400:not(.bg-emerald-950):not(.bg-emerald-900):not(.bg-emerald-800) {
-  color: #047857 !important;
-}
-
-html.light .bg-emerald-950,
-html.light .bg-emerald-900,
-html.light .bg-emerald-800 {
-  color: #ecfdf5 !important;
-}
-
 /* Specific button text protections in light mode */
 html.light button.text-white,
 html.light .bg-emerald-600,
