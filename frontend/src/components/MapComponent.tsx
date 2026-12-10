@@ -2060,7 +2060,7 @@ export default function MapComponent({
       {/* LEFT-SIDE VERTICAL VEHICLE ROUTES PANEL / TABLE */}
       <div className="absolute left-3 top-14 bottom-4 z-[1000] pointer-events-none flex flex-col justify-start">
         {isRoutesPanelOpen ? (
-          <div className="pointer-events-auto w-84 sm:w-96 md:w-[410px] max-h-[calc(100vh-130px)] flex flex-col bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden transition-all duration-200">
+          <div className="pointer-events-auto w-84 sm:w-96 md:w-[410px] max-h-[calc(100vh-130px)] flex flex-col bg-white dark:bg-zinc-950 rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden transition-all duration-200">
             {/* Panel Header */}
             <div className="px-3 py-2 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/90 dark:bg-zinc-900/90 flex items-center justify-between">
               <div className="flex items-center space-x-2">
@@ -2069,7 +2069,7 @@ export default function MapComponent({
                   <div className="flex items-center space-x-1.5">
                     <h3 className="text-xs font-black text-zinc-800 dark:text-zinc-100 tracking-tight">Tabela de Viaturas</h3>
                     {tableTotals.vehiclesWithErrors > 0 && (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/50 animate-pulse" title="Viaturas com limites de capacidade, entregas ou horário ultrapassados">
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-300 dark:border-rose-500/50" title="Viaturas com limites de capacidade, entregas ou horário ultrapassados">
                         ⚠️ {tableTotals.vehiclesWithErrors} alerta(s)
                       </span>
                     )}
@@ -2470,7 +2470,7 @@ export default function MapComponent({
                     <div className="col-span-2 text-right">
                       {m.isOverTime ? (
                         <div
-                          className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-rose-500/25 text-rose-600 dark:text-rose-400 border border-rose-500/60 animate-pulse leading-tight"
+                          className="px-1 py-0.5 rounded text-[9px] font-mono font-black bg-rose-100 text-rose-800 dark:bg-rose-500/25 dark:text-rose-400 border border-rose-300 dark:border-rose-500/60 leading-tight"
                           title={`⚠️ Horário de fim ultrapassado: regresso previsto às ${m.returnArrivalTime} > fim às ${m.shiftEndTime}`}
                         >
                           <div>{Math.round(m.totalRouteKm)}k</div>
