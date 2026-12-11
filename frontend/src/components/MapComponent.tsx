@@ -1482,12 +1482,21 @@ export default function MapComponent({
           const whName = lastStop.Armazem || vConfig?.armazem;
           const whObj = warehouses.find((w) => w.name === whName) || warehouses[0];
           let returnDist = 0.0;
-          if (whObj && lastStop.Latitude && lastStop.Longitude && whObj.lat && whObj.lon) {
-            returnDist = haversineDistance(lastStop.Latitude, lastStop.Longitude, whObj.lat, whObj.lon);
+          if ((lastStop as any).Hora_Regresso_Armazem) {
+            returnArrivalTimeStr = String((lastStop as any).Hora_Regresso_Armazem).slice(0, 5);
+            if (whObj && lastStop.Latitude && lastStop.Longitude && whObj.lat && whObj.lon) {
+              returnDist = haversineDistance(lastStop.Latitude, lastStop.Longitude, whObj.lat, whObj.lon) * 1.30;
+            }
+          } else {
+            if (whObj && lastStop.Latitude && lastStop.Longitude && whObj.lat && whObj.lon) {
+              returnDist = haversineDistance(lastStop.Latitude, lastStop.Longitude, whObj.lat, whObj.lon) * 1.30;
+            }
+            const spdRatio = Math.max(0.6, Math.min(1.4, speed / 50.0));
+            const segSpd = returnDist > 25 ? 70.0 * spdRatio : returnDist > 10 ? 50.0 * spdRatio : Math.max(30.0, Math.min(speed, 40.0));
+            const returnTravelMin = (returnDist / segSpd) * 60.0;
+            returnArrivalTimeStr = addMinutesToTime(lastStop.Saida || lastStop.Chegada || "12:00", returnTravelMin);
           }
           totalRouteKm = (Number(lastStop.Dist_Acum) || 0) + returnDist;
-          const returnTravelMin = (returnDist / speed) * 60.0;
-          returnArrivalTimeStr = addMinutesToTime(lastStop.Saida || lastStop.Chegada || "12:00", returnTravelMin);
         } else {
           totalRouteKm = Number(lastStop.Dist_Acum) || 0;
           returnArrivalTimeStr = lastStop.Saida || lastStop.Chegada || startTimeStr;

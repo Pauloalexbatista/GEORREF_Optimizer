@@ -25,15 +25,15 @@ async def import_mobiliario_files(
     current_user: UserResponse = Depends(get_current_user)
 ):
     """
-    Importa ficheiros MobiliÃ¡rio do sistema ERP da empresa (Stores, Fleet, Services)
+    Importa ficheiros Mobiliário do sistema ERP da empresa (Stores, Fleet, Services)
     e popula diretamente as tabelas SQLite (entregas, frota) e o snapshot GeoRoutePlan.
     """
     proj = get_projeto(project_id)
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
 
     if not files:
-        raise HTTPException(status_code=400, detail="Nenhum ficheiro fornecido para importaÃ§Ã£o.")
+        raise HTTPException(status_code=400, detail="Nenhum ficheiro fornecido para importação.")
 
     try:
         from datetime import datetime
@@ -108,10 +108,10 @@ async def import_mobiliario_files(
         if not file_stores_lines and not file_fleet_lines and not file_services_lines:
             raise HTTPException(
                 status_code=400,
-                detail="NÃ£o foi possÃ­vel identificar os ficheiros MobiliÃ¡rio (Stores, Fleet ou Services). Verifique se enviou os ficheiros de texto tabulados correspondentes."
+                detail="Não foi possível identificar os ficheiros Mobiliário (Stores, Fleet ou Services). Verifique se enviou os ficheiros de texto tabulados correspondentes."
             )
 
-        # 1. Processar ArmazÃ©ns (Stores)
+        # 1. Processar Armazéns (Stores)
         wh_rows = []
         store_map = {}  # store_id -> wh_row
         for line in file_stores_lines:
@@ -156,11 +156,11 @@ async def import_mobiliario_files(
             if w_id:
                 store_map[w_id] = wh_item
 
-        # Fallback de ArmazÃ©m se Stores nÃ£o foi fornecido
+        # Fallback de Armazém se Stores não foi fornecido
         if not wh_rows:
             wh_rows.append({
-                "Nome_Armazem": "ArmazÃ©m Principal",
-                "Nome": "ArmazÃ©m Principal",
+                "Nome_Armazem": "Armazém Principal",
+                "Nome": "Armazém Principal",
                 "Store_ID": "19",
                 "Morada": "Zona Industrial de Frielas",
                 "CP": "2660-026",
@@ -200,7 +200,7 @@ async def import_mobiliario_files(
             v_start = parts[19].strip() if len(parts) > 19 and parts[19].strip() else "08:00"
             v_end = parts[20].strip() if len(parts) > 20 and parts[20].strip() else "20:00"
             v_max_trips = int(_parse_flt(parts[39], 1)) if len(parts) > 39 else 1
-            v_segunda_volta = "Sim" if v_max_trips >= 2 else "NÃ£o"
+            v_segunda_volta = "Sim" if v_max_trips >= 2 else "Não"
 
             wh_name = store_map.get(v_store_id, {}).get("Nome_Armazem", wh_rows[0]["Nome_Armazem"])
 
@@ -258,7 +258,7 @@ async def import_mobiliario_files(
                     "is_active": 1
                 })
 
-        # 3. Processar ServiÃ§os / Entregas (Services)
+        # 3. Processar Serviços / Entregas (Services)
         deliveries_list = []
         routes_solution_list = []
         detected_service_date = ""
@@ -270,7 +270,7 @@ async def import_mobiliario_files(
 
             s_rules = parts[2].strip() if len(parts) > 2 else ""
             
-            # Verificar se Ã© Entrega (Colunas Q a AC) ou Levantamento (Colunas D a P)
+            # Verificar se é Entrega (Colunas Q a AC) ou Levantamento (Colunas D a P)
             doc_id = parts[16].strip() if len(parts) > 16 else ""
             is_pickup = False
 
@@ -287,7 +287,7 @@ async def import_mobiliario_files(
                 unload_min = _parse_time_min(parts[26]) if len(parts) > 26 else 15
                 op_type = "D"
             elif len(parts) > 3 and parts[3].strip():
-                # Levantamento (Pickup no cliente/fornecedor para trazer ao armazÃ©m)
+                # Levantamento (Pickup no cliente/fornecedor para trazer ao armazém)
                 doc_id = parts[3].strip()
                 cli_name = parts[4].strip() if len(parts) > 4 and parts[4].strip() else doc_id
                 addr = parts[5].strip() if len(parts) > 5 else ""
@@ -317,7 +317,7 @@ async def import_mobiliario_files(
 
             wh_name = store_map.get(s_store_id, {}).get("Nome_Armazem", wh_rows[0]["Nome_Armazem"])
 
-            # GeorreferenciaÃ§Ã£o: verificar se jÃ¡ vem preenchido no ficheiro
+            # Georreferenciação: verificar se já vem preenchido no ficheiro
             lat, lon = 0.0, 0.0
             if lon_in and lat_in:
                 try:
@@ -332,7 +332,7 @@ async def import_mobiliario_files(
                 except Exception:
                     pass
 
-            # Caso nÃ£o venha no ficheiro, recorre Ã  cascata Low-Cost
+            # Caso não venha no ficheiro, recorre à cascata Low-Cost
             if lat == 0.0 and lon == 0.0 and (addr or cp):
                 try:
                     res_tuple = geocoder.resolve_address(addr, cp, loc, fast_mode=True)
@@ -502,7 +502,7 @@ async def import_mobiliario_files(
 
         payload = serialize_state(state_dict)
         fase_num = 3 if has_routes else 2
-        snapshot_name = f"ImportaÃ§Ã£o MobiliÃ¡rio ({datetime.now().strftime('%H:%M:%S')})"
+        snapshot_name = f"Importação Mobiliário ({datetime.now().strftime('%H:%M:%S')})"
 
         with get_db() as conn:
             cursor = conn.cursor()
@@ -514,7 +514,7 @@ async def import_mobiliario_files(
 
         return {
             "status": "success",
-            "message": f"Ficheiros MobiliÃ¡rio importados com sucesso! ({len(wh_rows)} armazÃ©ns, {len(fleet_dict)} veÃ­culos, {len(deliveries_list)} entregas georreferenciadas, {len(routes_solution_list)} serviÃ§os atribuÃ­dos).",
+            "message": f"Ficheiros Mobiliário importados com sucesso! ({len(wh_rows)} armazéns, {len(fleet_dict)} veículos, {len(deliveries_list)} entregas georreferenciadas, {len(routes_solution_list)} serviços atribuídos).",
             "num_warehouses": len(wh_rows),
             "num_vehicles": len(fleet_dict),
             "num_deliveries": len(deliveries_list),
@@ -524,7 +524,7 @@ async def import_mobiliario_files(
     except HTTPException as he:
         raise he
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao importar ficheiros MobiliÃ¡rio: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro ao importar ficheiros Mobiliário: {str(e)}")
 
 
 import re
@@ -540,12 +540,12 @@ async def import_alimentar_files(
     current_user: UserResponse = Depends(get_current_user)
 ):
     """
-    Importa ficheiros da DistribuiÃ§Ã£o Alimentar (Lojas, Frota e Pedidos)
+    Importa ficheiros da Distribuição Alimentar (Lojas, Frota e Pedidos)
     e popula diretamente as tabelas SQLite (entregas, frota) e o snapshot GeoRoutePlan.
     """
     proj = get_projeto(project_id)
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
 
     try:
         google_api_key = os.getenv("GOOGLE_MAPS_API_KEY", "")
@@ -585,7 +585,7 @@ async def import_alimentar_files(
             except Exception:
                 return default
 
-        # Obter estado anterior do projeto para preservar tabelas que nÃ£o foram enviadas
+        # Obter estado anterior do projeto para preservar tabelas que não foram enviadas
         with get_db() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT payload_json FROM snapshots WHERE projeto_id = ? ORDER BY id DESC LIMIT 1", (project_id,))
@@ -623,10 +623,10 @@ async def import_alimentar_files(
         if not file_lojas_lines and not file_fleet_lines and not file_pedidos_lines:
             raise HTTPException(
                 status_code=400,
-                detail="NÃ£o foi possÃ­vel identificar os ficheiros da DistribuiÃ§Ã£o Alimentar (Lojas, Frota ou Pedidos). Verifique se enviou os ficheiros de texto tabulados correspondentes."
+                detail="Não foi possível identificar os ficheiros da Distribuição Alimentar (Lojas, Frota ou Pedidos). Verifique se enviou os ficheiros de texto tabulados correspondentes."
             )
 
-        # 1. Processar Lojas (ArmazÃ©ns)
+        # 1. Processar Lojas (Armazéns)
         wh_rows = []
         store_map = {}
         for idx, line in enumerate(file_lojas_lines):
@@ -695,7 +695,7 @@ async def import_alimentar_files(
                 wh_rows.append({
                     "Nome_Armazem": "Loja Central",
                     "Nome": "Loja Central",
-                    "Morada": "Centro de DistribuiÃ§Ã£o Alimentar",
+                    "Morada": "Centro de Distribuição Alimentar",
                     "CP": "2810-500",
                     "Codigo_Postal": "2810-500",
                     "Localidade": "Almada",
@@ -742,7 +742,7 @@ async def import_alimentar_files(
 
             target_wh = (
                 find_matching_warehouse_name([v_store_key, v_rules, fleet_filename], wh_rows) or
-                (wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Principal")
+                (wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Principal")
             )
 
             v_obj = FleetVehicle(
@@ -760,7 +760,7 @@ async def import_alimentar_files(
             v_obj.motorista_nome = d_name
             v_obj.codigo_veiculo = v_id
             v_obj.codigo_motorista = d_id
-            v_obj.segunda_volta = "NÃ£o"
+            v_obj.segunda_volta = "Não"
             v_obj.cap_cx_ambiente = cap_amb
             v_obj.cap_cx_frio = cap_frio
             v_obj.cap_cx_congelado = cap_cong
@@ -785,7 +785,7 @@ async def import_alimentar_files(
                 "codigo_veiculo": v_id,
                 "codigo_motorista": d_id,
                 "is_active": 1,
-                "segunda_volta": "NÃ£o",
+                "segunda_volta": "Não",
                 "cap_cx_ambiente": cap_amb,
                 "cap_cx_frio": cap_frio,
                 "cap_cx_congelado": cap_cong,
@@ -807,10 +807,10 @@ async def import_alimentar_files(
         deliveries_list = []
         detected_service_date = ""
 
-        # Determinar armazÃ©m padrÃ£o para os pedidos (baseado no nome do ficheiro, frota importada ou existente)
+        # Determinar armazém padrão para os pedidos (baseado no nome do ficheiro, frota importada ou existente)
         default_pedidos_wh = (
             find_matching_warehouse_name([pedidos_filename, fleet_filename], wh_rows) or
-            (wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Principal")
+            (wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Principal")
         )
         if fleet_rows_for_db:
             active_f_whs = {f["armazem"] for f in fleet_rows_for_db if f.get("armazem")}
@@ -968,7 +968,7 @@ async def import_alimentar_files(
         }
 
         payload = serialize_state(state_dict)
-        snapshot_name = f"ImportaÃ§Ã£o Alimentar ({datetime.now().strftime('%H:%M:%S')})"
+        snapshot_name = f"Importação Alimentar ({datetime.now().strftime('%H:%M:%S')})"
 
         with get_db() as conn:
             cursor = conn.cursor()
@@ -980,7 +980,7 @@ async def import_alimentar_files(
 
         return {
             "status": "success",
-            "message": f"Ficheiros da DistribuiÃ§Ã£o Alimentar importados com sucesso! ({len(wh_rows)} lojas/armazÃ©ns, {len(fleet_dict)} veÃ­culos, {len(deliveries_list)} pedidos georreferenciados).",
+            "message": f"Ficheiros da Distribuição Alimentar importados com sucesso! ({len(wh_rows)} lojas/armazéns, {len(fleet_dict)} veículos, {len(deliveries_list)} pedidos georreferenciados).",
             "num_warehouses": len(wh_rows),
             "num_vehicles": len(fleet_dict),
             "num_deliveries": len(deliveries_list)
@@ -1002,12 +1002,12 @@ async def import_fleet_file_only(
 ):
     """
     Importa exclusivamente ficheiro(s) de Frota (.txt) para o projeto atual,
-    associando viaturas e motoristas aos armazÃ©ns existentes sem apagar lojas nem clientes.
-    Suporta formatos Alimentar (33 cols), MobiliÃ¡rio (41 cols) e outros tabulados.
+    associando viaturas e motoristas aos armazéns existentes sem apagar lojas nem clientes.
+    Suporta formatos Alimentar (33 cols), Mobiliário (41 cols) e outros tabulados.
     """
     proj = get_projeto(project_id)
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
 
     try:
         def _decode_file(raw_bytes: bytes) -> str:
@@ -1027,7 +1027,7 @@ async def import_fleet_file_only(
             except Exception:
                 return default
 
-        # 1. Obter snapshot atual para preservar armazÃ©ns e clientes
+        # 1. Obter snapshot atual para preservar armazéns e clientes
         with get_db() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT payload_json FROM snapshots WHERE projeto_id = ? ORDER BY id DESC LIMIT 1", (project_id,))
@@ -1055,7 +1055,7 @@ async def import_fleet_file_only(
                         store_map[norm_k] = wh_item
                         store_map[w_name.lower()] = wh_item
 
-        default_wh_name = wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Principal"
+        default_wh_name = wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Principal"
 
         # 2. Ler ficheiros de frota
         fleet_dict = {}
@@ -1111,7 +1111,7 @@ async def import_fleet_file_only(
                     v_obj.motorista_nome = d_name
                     v_obj.codigo_veiculo = v_id
                     v_obj.codigo_motorista = d_id
-                    v_obj.segunda_volta = "NÃ£o"
+                    v_obj.segunda_volta = "Não"
                     fleet_dict[v_name] = v_obj
                     veh_code_to_name[v_id] = v_name
 
@@ -1131,7 +1131,7 @@ async def import_fleet_file_only(
                         "codigo_veiculo": v_id,
                         "codigo_motorista": d_id,
                         "is_active": 1,
-                        "segunda_volta": "NÃ£o"
+                        "segunda_volta": "Não"
                     })
 
                     if d_name:
@@ -1145,7 +1145,7 @@ async def import_fleet_file_only(
                             "is_active": 1
                         })
 
-                # Formato MobiliÃ¡rio (~41 colunas)
+                # Formato Mobiliário (~41 colunas)
                 else:
                     v_id = parts[0].strip().replace('\ufeff', '')
                     v_name = parts[1].strip() or f"Viatura {v_id}"
@@ -1183,7 +1183,7 @@ async def import_fleet_file_only(
                     v_obj.motorista_nome = d_name
                     v_obj.codigo_veiculo = v_id
                     v_obj.codigo_motorista = d_id
-                    v_obj.segunda_volta = "NÃ£o"
+                    v_obj.segunda_volta = "Não"
                     fleet_dict[v_name] = v_obj
 
                     fleet_rows_for_db.append({
@@ -1202,7 +1202,7 @@ async def import_fleet_file_only(
                         "codigo_veiculo": v_id,
                         "codigo_motorista": d_id,
                         "is_active": 1,
-                        "segunda_volta": "NÃ£o"
+                        "segunda_volta": "Não"
                     })
 
                     if d_name:
@@ -1217,12 +1217,12 @@ async def import_fleet_file_only(
                         })
 
         if not fleet_rows_for_db:
-            raise HTTPException(status_code=400, detail="NÃ£o foi possÃ­vel identificar registos vÃ¡lidos no ficheiro de frota.")
+            raise HTTPException(status_code=400, detail="Não foi possível identificar registos válidos no ficheiro de frota.")
 
         # 3. Guardar na tabela frota
         save_frota_projeto(project_id, fleet_rows_for_db)
 
-        # 4. Atualizar o snapshot preservando o que jÃ¡ existia
+        # 4. Atualizar o snapshot preservando o que já existia
         updated_state = dict(existing_state)
         updated_state["fleet_config"] = fleet_dict
         updated_state["drivers"] = drivers_list
@@ -1230,7 +1230,7 @@ async def import_fleet_file_only(
         updated_state["phase_2_complete"] = True
 
         payload = serialize_state(updated_state)
-        snap_title = f"ImportaÃ§Ã£o de Frota ({datetime.now().strftime('%H:%M:%S')})"
+        snap_title = f"Importação de Frota ({datetime.now().strftime('%H:%M:%S')})"
 
         with get_db() as conn:
             cursor = conn.cursor()

@@ -46,7 +46,7 @@ from backend.api.auth import get_current_user, UserResponse
 
 def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id: int):
     """
-    Parses all sheets in a multi-sheet GeoRoutePlan workbook (ArmazÃ©ns, Frota, Regras, Rotas, Motoristas, etc.)
+    Parses all sheets in a multi-sheet GeoRoutePlan workbook (Armazéns, Frota, Regras, Rotas, Motoristas, etc.)
     and persists them to SQLite tables and the latest snapshot.
     """
     ext = os.path.splitext(file_path)[1].lower()
@@ -82,7 +82,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
         except Exception:
             return default
 
-    # 1. ArmazÃ©ns
+    # 1. Armazéns
     wh_rows = []
     for s in xls.sheet_names:
         if any(k in _norm(s) for k in ['armaz', 'warehouse', 'depot', 'origem']):
@@ -126,11 +126,11 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
         if any(k in _norm(s) for k in ['frota', 'veicul', 'viatur', 'fleet', 'vehicle', 'carro']):
             df_f = pd.read_excel(xls, sheet_name=s)
             if not df_f.empty:
-                c_v = _match(df_f.columns, ['Veiculo', 'VeÃ­culo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
-                c_wh = _match(df_f.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse'])
+                c_v = _match(df_f.columns, ['Veiculo', 'Veículo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
+                c_wh = _match(df_f.columns, ['Armazem', 'Armazém', 'Warehouse'])
                 c_kg = _match(df_f.columns, ['Capacidade_KG', 'Capacidade_kg', 'Capacidade', 'Peso_Max'])
                 c_vol = _match(df_f.columns, ['Capacidade_Vol', 'Capacidade_Volume', 'Volume_m3', 'Volume'])
-                c_spd = _match(df_f.columns, ['Velocidade_Media', 'Velocidade MÃ©dia', 'Speed'])
+                c_spd = _match(df_f.columns, ['Velocidade_Media', 'Velocidade Média', 'Speed'])
                 c_s = _match(df_f.columns, ['Hora_Inicio_Turno', 'Horario_Inicio', 'Inicio'])
                 c_e = _match(df_f.columns, ['Hora_Fim_Turno', 'Horario_Fim', 'Fim'])
                 c_ckm = _match(df_f.columns, ['Custo_KM', 'Custo_km', 'Cost_KM'])
@@ -150,8 +150,8 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                     v_e_t = str(r[c_e]).strip() if c_e and pd.notna(r[c_e]) else "18:00:00"
                     v_rg = str(r[c_rg]).strip() if c_rg and pd.notna(r[c_rg]) else ""
                     if v_rg.lower() == 'nan': v_rg = ""
-                    val_2v = str(r[c_2v]).strip().lower() if c_2v and pd.notna(r[c_2v]) else "nÃ£o"
-                    is_2v = "Sim" if val_2v in ['sim', 's', 'yes', 'y', 'true', '1', '2'] else "NÃ£o"
+                    val_2v = str(r[c_2v]).strip().lower() if c_2v and pd.notna(r[c_2v]) else "não"
+                    is_2v = "Sim" if val_2v in ['sim', 's', 'yes', 'y', 'true', '1', '2'] else "Não"
                     
                     fleet_dict[v_name] = {
                         "veiculo": v_name,
@@ -195,7 +195,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                 c_vt = _match(df_r.columns, ['Tag_Veiculo', 'Tag_Viatura', 'Veiculo_Tag'])
                 c_et = _match(df_r.columns, ['Tag_Entrega', 'Tag_Cliente', 'Entrega_Tag'])
                 c_pm = _match(df_r.columns, ['Permissao', 'Permitido', 'Status'])
-                c_ds = _match(df_r.columns, ['Descricao', 'DescriÃ§Ã£o', 'Notas'])
+                c_ds = _match(df_r.columns, ['Descricao', 'Descrição', 'Notas'])
                 for _, r in df_r.iterrows():
                     vt = str(r[c_vt]).strip() if c_vt and pd.notna(r[c_vt]) else ""
                     et = str(r[c_et]).strip() if c_et and pd.notna(r[c_et]) else ""
@@ -238,7 +238,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                     })
             break
 
-    # 5. JustificaÃ§Ã£o entregas
+    # 5. Justificação entregas
     reasons_list = []
     for s in xls.sheet_names:
         if any(k in _norm(s) for k in ['justifica', 'motivo', 'reason', 'falha']):
@@ -262,7 +262,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
         if (ns in ['rotas', 'rota', 'routes', 'route', 'planeamento', 'plano', 'planorotas'] or ('rota' in ns and 'frota' not in ns)):
             df_rt = pd.read_excel(xls, sheet_name=s)
             if not df_rt.empty:
-                c_r_v = _match(df_rt.columns, ['Rota', 'Veiculo', 'VeÃ­culo', 'Vehicle', 'Route', 'Carro'])
+                c_r_v = _match(df_rt.columns, ['Rota', 'Veiculo', 'Veículo', 'Vehicle', 'Route', 'Carro'])
                 c_r_ord = _match(df_rt.columns, ['Ordem', 'Ordem_Paragem', 'Stop_Order', 'Seq'])
                 c_r_doc = _match(df_rt.columns, ['ID_Original', 'Doc_ID', 'Documento', 'Codigo_Cliente', 'Cod_Cliente', 'Doc'])
                 c_r_cli = _match(df_rt.columns, ['Cliente', 'Nome_Cliente', 'Nome'])
@@ -277,11 +277,11 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                 c_r_dep = _match(df_rt.columns, ['Saida', 'Hora_Saida_Prevista', 'Saida_Prevista', 'Hora_Saida'])
                 c_r_dist = _match(df_rt.columns, ['Distancia_KM', 'Distancia', 'KM', 'KM_Anterior'])
                 c_r_cum = _match(df_rt.columns, ['Distancia_Acumulada_KM', 'Distancia_Acumulada', 'Dist_Acum'])
-                c_r_obs = _match(df_rt.columns, ['Observacoes', 'ObservaÃ§Ãµes', 'Notas_Motorista', 'Notas'])
+                c_r_obs = _match(df_rt.columns, ['Observacoes', 'Observações', 'Notas_Motorista', 'Notas'])
                 c_r_vend = _match(df_rt.columns, ['Vendedor', 'vendedor', 'Comercial'])
                 c_r_tel = _match(df_rt.columns, ['Telefone', 'Telefone_Cliente', 'Contacto'])
-                c_r_win = _match(df_rt.columns, ['Janela_Horaria', 'Janela_HorÃ¡ria', 'Janela'])
-                c_r_wh = _match(df_rt.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse'])
+                c_r_win = _match(df_rt.columns, ['Janela_Horaria', 'Janela_Horária', 'Janela'])
+                c_r_wh = _match(df_rt.columns, ['Armazem', 'Armazém', 'Warehouse'])
 
                 for r_idx, r in df_rt.iterrows():
                     v_val = str(r[c_r_v]).strip() if c_r_v and pd.notna(r[c_r_v]) else "Por Distribuir"
@@ -352,7 +352,7 @@ def _parse_and_persist_workbook_sheets(file_path: str, project_id: int, user_id:
                     
         payload = serialize_state(state_dict)
         fase_num = 3 if df_rt_imp is not None else (2 if fleet_dict else 1)
-        snap_name = f"ImportaÃ§Ã£o GeoRoutePlan ({datetime.now().strftime('%H:%M:%S')})"
+        snap_name = f"Importação GeoRoutePlan ({datetime.now().strftime('%H:%M:%S')})"
         cursor.execute(
             "INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)",
             (project_id, user_id, fase_num, snap_name, payload)
@@ -429,7 +429,7 @@ class DeliveryCorrection(BaseModel):
     vendedor: Optional[str] = ""
     valor_cobrar: Optional[float] = 0.0
     observacoes: Optional[str] = ""
-    armazem: Optional[str] = "ArmazÃ©m Principal"
+    armazem: Optional[str] = "Armazém Principal"
     rota: Optional[str] = "Por Distribuir"
     ordem: Optional[int] = 0
 
@@ -448,7 +448,7 @@ async def upload_file(file: UploadFile = File(...), current_user: UserResponse =
 
     if ext not in [".xlsx", ".xls", ".csv"]:
 
-        raise HTTPException(status_code=400, detail="Apenas ficheiros Excel (.xlsx, .xls) ou CSV sÃ£o suportados.")
+        raise HTTPException(status_code=400, detail="Apenas ficheiros Excel (.xlsx, .xls) ou CSV são suportados.")
 
         
 
@@ -538,7 +538,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
 
     if not file_path:
 
-        raise HTTPException(status_code=404, detail="Ficheiro temporÃ¡rio expirou ou nÃ£o foi encontrado. Por favor faÃ§a upload novamente.")
+        raise HTTPException(status_code=404, detail="Ficheiro temporário expirou ou não foi encontrado. Por favor faça upload novamente.")
 
         
 
@@ -548,7 +548,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
 
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
 
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
 
         
 
@@ -596,7 +596,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
 
             if col not in df.columns:
 
-                raise HTTPException(status_code=400, detail=f"Coluna mapeada '{col}' nÃ£o encontrada no ficheiro.")
+                raise HTTPException(status_code=400, detail=f"Coluna mapeada '{col}' não encontrada no ficheiro.")
 
                 
 
@@ -846,7 +846,7 @@ async def start_geocoding(mapping: ColumnMapping, current_user: UserResponse = D
         if os.path.exists(file_path):
             os.remove(file_path)
 
-        raise HTTPException(status_code=500, detail=f"Erro durante a geocodificaÃ§Ã£o: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Erro durante a geocodificação: {str(e)}")
 
 
 
@@ -886,7 +886,7 @@ def get_failure_reason(morada: str, cp: str, concelho: str, lat: float, lon: flo
 
     if not cp or cp.lower() in ["nan", "none", ""]:
 
-        reasons.append("CÃ³digo Postal vazio")
+        reasons.append("Código Postal vazio")
 
     else:
 
@@ -896,15 +896,15 @@ def get_failure_reason(morada: str, cp: str, concelho: str, lat: float, lon: flo
 
         if len(cp_clean) < 4:
 
-            reasons.append("CÃ³digo Postal invÃ¡lido (muito curto)")
+            reasons.append("Código Postal inválido (muito curto)")
 
         elif cp_clean[:4] in ['0000', '9999']:
 
-            reasons.append("CÃ³digo Postal invÃ¡lido (nÃ£o existe)")
+            reasons.append("Código Postal inválido (não existe)")
 
         elif not cp_clean.isdigit():
 
-            reasons.append("CÃ³digo Postal invÃ¡lido (formato incorreto)")
+            reasons.append("Código Postal inválido (formato incorreto)")
 
             
 
@@ -920,7 +920,7 @@ def get_failure_reason(morada: str, cp: str, concelho: str, lat: float, lon: flo
 
     if not reasons and has_data:
 
-        reasons.append("EndereÃ§o nÃ£o encontrado em nenhuma fonte")
+        reasons.append("Endereço não encontrado em nenhuma fonte")
 
     elif not reasons and not has_data:
 
@@ -1126,7 +1126,7 @@ def get_deliveries(project_id: int, current_user: UserResponse = Depends(get_cur
 
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
 
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
 
         
 
@@ -1195,7 +1195,7 @@ def get_deliveries(project_id: int, current_user: UserResponse = Depends(get_cur
 
                     "motivo_falha": reason,
 
-                    "armazem": r["armazem"] if "armazem" in r.keys() else "ArmazÃ©m Principal",
+                    "armazem": r["armazem"] if "armazem" in r.keys() else "Armazém Principal",
                     "vendedor": r["vendedor"] if "vendedor" in r.keys() else "",
                     "telefone": r["telefone"] if "telefone" in r.keys() else "",
                     "tempo_descarga_min": r["tempo_descarga_min"] if "tempo_descarga_min" in r.keys() else 10,
@@ -1245,11 +1245,11 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
 
             if not row:
 
-                raise HTTPException(status_code=404, detail="Entrega nÃ£o encontrada.")
+                raise HTTPException(status_code=404, detail="Entrega não encontrada.")
 
             if row["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
 
-                raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para editar esta entrega.")
+                raise HTTPException(status_code=403, detail="Não tem permissão para editar esta entrega.")
 
                 
 
@@ -1313,7 +1313,7 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
                         ))
                         geo_conn.commit()
                 except Exception as geo_err:
-                    print(f"[AVISO] NÃ£o foi possÃ­vel persistir endereÃ§o em geocoding.db: {geo_err}")
+                    print(f"[AVISO] Não foi possível persistir endereço em geocoding.db: {geo_err}")
 
             cursor.execute("SELECT e.projeto_id, e.codigo_cliente, e.nome_cliente, e.peso_kg, e.volume_m3, e.janela_inicio, e.janela_fim FROM entregas e WHERE e.id = ?", (delivery_id,))
             deliv_info = cursor.fetchone()
@@ -1448,7 +1448,7 @@ def update_delivery_correction(delivery_id: int, corr: DeliveryCorrection, curre
 
                 
 
-            return {"status": "success", "message": "GeocodificaÃ§Ã£o corrigida e guardada no sistema."}
+            return {"status": "success", "message": "Geocodificação corrigida e guardada no sistema."}
 
     except HTTPException as he:
 
@@ -1478,7 +1478,7 @@ def export_geocoding_results(
 
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
 
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
 
         
 
@@ -1496,7 +1496,7 @@ def export_geocoding_results(
 
         if not rows:
 
-            raise HTTPException(status_code=400, detail="NÃ£o existem clientes carregados para exportar.")
+            raise HTTPException(status_code=400, detail="Não existem clientes carregados para exportar.")
 
             
 
@@ -1544,7 +1544,7 @@ def export_geocoding_results(
 
             if df_success.empty:
 
-                raise HTTPException(status_code=400, detail="NÃ£o existem clientes georreferenciados com sucesso para exportar.")
+                raise HTTPException(status_code=400, detail="Não existem clientes georreferenciados com sucesso para exportar.")
 
             with pd.ExcelWriter(output, engine='xlsxwriter') as writer:
 
@@ -1560,7 +1560,7 @@ def export_geocoding_results(
 
             if df_failed.empty:
 
-                raise HTTPException(status_code=400, detail="NÃ£o existem falhas de georreferenciaÃ§Ã£o para exportar.")
+                raise HTTPException(status_code=400, detail="Não existem falhas de georreferenciação para exportar.")
 
                 
 
@@ -1630,7 +1630,7 @@ def export_geocoding_results(
 
         else:
 
-            raise HTTPException(status_code=400, detail="Tipo de exportaÃ§Ã£o invÃ¡lido.")
+            raise HTTPException(status_code=400, detail="Tipo de exportação inválido.")
 
             
 
@@ -1672,9 +1672,9 @@ def create_delivery_stop(project_id: int, deliv: DeliveryCreate, current_user: U
             cursor.execute("SELECT id, empresa_id FROM projetos WHERE id = ?", (project_id,))
             proj = cursor.fetchone()
             if not proj:
-                raise HTTPException(status_code=404, detail="Projeto nÃ£o encontrado.")
+                raise HTTPException(status_code=404, detail="Projeto não encontrado.")
             if proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
-                raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o neste projeto.")
+                raise HTTPException(status_code=403, detail="Não tem permissão neste projeto.")
             
             lat = float(deliv.latitude or 0.0)
             lon = float(deliv.longitude or 0.0)
@@ -1710,7 +1710,7 @@ def create_delivery_stop(project_id: int, deliv: DeliveryCreate, current_user: U
                 project_id, doc_id, nome, deliv.morada, deliv.codigo_postal,
                 deliv.concelho, float(deliv.peso_kg or 0.0), float(deliv.volume_m3 or 0.0),
                 deliv.janela_inicio or "08:00", deliv.janela_fim or "19:00",
-                deliv.observacoes or "", deliv.telefone or "", deliv.armazem or "ArmazÃ©m Principal",
+                deliv.observacoes or "", deliv.telefone or "", deliv.armazem or "Armazém Principal",
                 deliv.vendedor or "", float(deliv.valor_cobrar or 0.0), int(deliv.tempo_descarga_min or 10),
                 lat, lon, quality, fonte, deliv.morada, deliv.rota or "Por Distribuir",
                 int(deliv.ordem or 0), deliv.regras or ""
@@ -1762,9 +1762,9 @@ def delete_delivery(delivery_id: int, current_user: UserResponse = Depends(get_c
             row = cursor.fetchone()
             
             if not row:
-                raise HTTPException(status_code=404, detail="Entrega nÃ£o encontrada.")
+                raise HTTPException(status_code=404, detail="Entrega não encontrada.")
             if row["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
-                raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para eliminar esta entrega.")
+                raise HTTPException(status_code=403, detail="Não tem permissão para eliminar esta entrega.")
                 
             proj_id = row["projeto_id"]
             client_code = row["codigo_cliente"]

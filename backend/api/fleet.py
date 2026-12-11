@@ -209,7 +209,7 @@ def _pick_first_valid(*candidates):
 def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_current_user)):
     proj = get_projeto(project_id)
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
         
     try:
         with get_db() as conn:
@@ -284,7 +284,7 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                                 "motorista_nome": str(getattr(veh, "motorista_nome", "") or ""),
                                 "motorista_telemovel": str(getattr(veh, "motorista_telemovel", "") or ""),
                                 "is_active": int(getattr(veh, "is_active", 1) if getattr(veh, "is_active", None) is not None else 1),
-                                "segunda_volta": str(getattr(veh, "segunda_volta", "NÃ£o") or "NÃ£o"),
+                                "segunda_volta": str(getattr(veh, "segunda_volta", "Não") or "Não"),
                                 "regresso_armazem": str(getattr(veh, "regresso_armazem", "Sim") or "Sim"),
                                 "cap_cx_ambiente": int(getattr(veh, "cap_cx_ambiente", 0) or 0),
                                 "cap_cx_frio": int(getattr(veh, "cap_cx_frio", 0) or 0),
@@ -307,7 +307,7 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                                 "motorista_nome": str(veh.get("motorista_nome", veh.get("motorista", "")) or ""),
                                 "motorista_telemovel": str(veh.get("motorista_telemovel", "") or ""),
                                 "is_active": int(veh.get("is_active", 1) if veh.get("is_active", None) is not None else 1),
-                                "segunda_volta": str(veh.get("segunda_volta", veh.get("2Âª Volta", "NÃ£o")) or "NÃ£o"),
+                                "segunda_volta": str(veh.get("segunda_volta", veh.get("2ª Volta", "Não")) or "Não"),
                                 "regresso_armazem": str(veh.get("regresso_armazem", veh.get("Regresso_Armazem", veh.get("Regresso ao Armazem", "Sim"))) or "Sim")
                             })
                 elif isinstance(raw_fleet, pd.DataFrame):
@@ -329,7 +329,7 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                                 "motorista_nome": str(veh.get("motorista_nome", veh.get("Motorista_Nome", veh.get("motorista", ""))) or ""),
                                 "motorista_telemovel": str(veh.get("motorista_telemovel", veh.get("Motorista_Telemovel", "")) or ""),
                                 "is_active": int(veh.get("is_active", 1) if veh.get("is_active", None) is not None else 1),
-                                "segunda_volta": str(veh.get("segunda_volta", veh.get("2Âª Volta", veh.get("2a Volta", "NÃ£o"))) or "NÃ£o"),
+                                "segunda_volta": str(veh.get("segunda_volta", veh.get("2ª Volta", veh.get("2a Volta", "Não"))) or "Não"),
                                 "regresso_armazem": str(veh.get("regresso_armazem", veh.get("Regresso_Armazem", veh.get("Regresso ao Armazem", "Sim"))) or "Sim")
                             })
                 elif isinstance(raw_fleet, list):
@@ -350,7 +350,7 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                                 "motorista_nome": str(veh.get("motorista_nome", veh.get("motorista", "")) or ""),
                                 "motorista_telemovel": str(veh.get("motorista_telemovel", "") or ""),
                                 "is_active": int(veh.get("is_active", 1) if veh.get("is_active", None) is not None else 1),
-                                "segunda_volta": str(veh.get("segunda_volta", veh.get("2Âª Volta", "NÃ£o")) or "NÃ£o"),
+                                "segunda_volta": str(veh.get("segunda_volta", veh.get("2ª Volta", "Não")) or "Não"),
                                 "regresso_armazem": str(veh.get("regresso_armazem", veh.get("Regresso_Armazem", veh.get("Regresso ao Armazem", "Sim"))) or "Sim")
                             })
 
@@ -369,7 +369,7 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                         "horario_inicio": str(f["horario_inicio"] or "08:00"),
                         "horario_fim": str(f["horario_fim"] or "18:00"),
                         "is_active": int(f["is_active"] if f.get("is_active") is not None else 1),
-                        "segunda_volta": str(f["segunda_volta"]) if "segunda_volta" in f.keys() and f["segunda_volta"] else "NÃ£o",
+                        "segunda_volta": str(f["segunda_volta"]) if "segunda_volta" in f.keys() and f["segunda_volta"] else "Não",
                         "regresso_armazem": str(f["regresso_armazem"]) if "regresso_armazem" in f.keys() and f["regresso_armazem"] else "Sim"
                     })
 
@@ -386,10 +386,10 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                             drivers_res.append({
                                 "name": str(d.get("name", d.get("Motorista", ""))),
                                 "pin": str(d.get("pin", d.get("PIN/Password", d.get("PIN", "1234")))),
-                                "phone": str(d.get("phone", d.get("TelemÃ³vel", d.get("Telemovel", d.get("telefone", ""))))),
+                                "phone": str(d.get("phone", d.get("Telemóvel", d.get("Telemovel", d.get("telefone", ""))))),
                                 "vehicle": str(d.get("vehicle", d.get("Viatura", ""))),
-                                "matricula": str(d.get("matricula", d.get("MatrÃ­cula", d.get("Matricula", "")))),
-                                "route": str(d.get("route", d.get("Rota AtribuÃ­da", d.get("Rota_Atribuida", d.get("Rota", ""))))),
+                                "matricula": str(d.get("matricula", d.get("Matrícula", d.get("Matricula", "")))),
+                                "route": str(d.get("route", d.get("Rota Atribuída", d.get("Rota_Atribuida", d.get("Rota", ""))))),
                                 "is_active": int(d.get("is_active", 1) if d.get("is_active") is not None else 1)
                             })
                 elif isinstance(raw_drivers, pd.DataFrame):
@@ -397,10 +397,10 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                         drivers_res.append({
                             "name": str(d.get("Motorista", d.get("name", ""))),
                             "pin": str(d.get("PIN/Password", d.get("pin", "1234"))),
-                            "phone": str(d.get("TelemÃ³vel", d.get("Telemovel", d.get("phone", "")))),
+                            "phone": str(d.get("Telemóvel", d.get("Telemovel", d.get("phone", "")))),
                             "vehicle": str(d.get("Viatura", d.get("vehicle", ""))),
-                            "matricula": str(d.get("MatrÃ­cula", d.get("Matricula", d.get("matricula", "")))),
-                            "route": str(d.get("Rota AtribuÃ­da", d.get("Rota_Atribuida", d.get("route", "")))),
+                            "matricula": str(d.get("Matrícula", d.get("Matricula", d.get("matricula", "")))),
+                            "route": str(d.get("Rota Atribuída", d.get("Rota_Atribuida", d.get("route", "")))),
                             "is_active": int(d.get("is_active", 1) if d.get("is_active") is not None else 1)
                         })
             
@@ -430,8 +430,8 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                         if isinstance(r, dict):
                             reasons_res.append({
                                 "code": str(r.get("code", r.get("codigo", ""))),
-                                "reason": str(r.get("reason", r.get("Motivo de NÃ£o Entrega", r.get("motivo", "")))),
-                                "category": str(r.get("category", r.get("Categoria / AÃ§Ã£o", r.get("categoria", "Geral")))),
+                                "reason": str(r.get("reason", r.get("Motivo de Não Entrega", r.get("motivo", "")))),
+                                "category": str(r.get("category", r.get("Categoria / Ação", r.get("categoria", "Geral")))),
                                 "action_required": str(r.get("action_required", r.get("Acao_Requerida", "Reagendar"))),
                                 "is_active": int(r.get("is_active", 1) if r.get("is_active") is not None else 1)
                             })
@@ -439,8 +439,8 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
                     for _, r in raw_reasons.iterrows():
                         reasons_res.append({
                             "code": str(r.get("code", r.get("codigo", ""))),
-                            "reason": str(r.get("Motivo de NÃ£o Entrega", r.get("reason", ""))),
-                            "category": str(r.get("Categoria / AÃ§Ã£o", r.get("category", "Geral"))),
+                            "reason": str(r.get("Motivo de Não Entrega", r.get("reason", ""))),
+                            "category": str(r.get("Categoria / Ação", r.get("category", "Geral"))),
                             "action_required": str(r.get("action_required", r.get("Acao_Requerida", "Reagendar"))),
                             "is_active": int(r.get("is_active", 1) if r.get("is_active") is not None else 1)
                         })
@@ -485,7 +485,7 @@ def get_fleet_config(project_id: int, current_user: UserResponse = Depends(get_c
 def save_fleet_config(project_id: int, req: FleetSaveRequest, current_user: UserResponse = Depends(get_current_user)):
     proj = get_projeto(project_id)
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
         
     try:
         with get_db() as conn:
@@ -547,7 +547,7 @@ def save_fleet_config(project_id: int, req: FleetSaveRequest, current_user: User
                 "motorista_nome": str(veh.motorista_nome or ""),
                 "motorista_telemovel": str(veh.motorista_telemovel or ""),
                 "is_active": int(veh.is_active if veh.is_active is not None else 1),
-                "segunda_volta": str(veh.segunda_volta or "NÃ£o"),
+                "segunda_volta": str(veh.segunda_volta or "Não"),
                 "regresso_armazem": str(veh.regresso_armazem or "Sim")
             }
             fleet_rows_for_db.append({
@@ -561,7 +561,7 @@ def save_fleet_config(project_id: int, req: FleetSaveRequest, current_user: User
                 "armazem": str(veh.armazem or ""),
                 "regras": str(veh.regras or ""),
                 "is_active": int(veh.is_active if veh.is_active is not None else 1),
-                "segunda_volta": str(veh.segunda_volta or "NÃ£o"),
+                "segunda_volta": str(veh.segunda_volta or "Não"),
                 "regresso_armazem": str(veh.regresso_armazem or "Sim")
             })
 
@@ -697,7 +697,7 @@ def save_fleet_config(project_id: int, req: FleetSaveRequest, current_user: User
         # Save to snapshots table
         payload = serialize_state(state_dict)
         from datetime import datetime
-        snapshot_name = f"Config Frota/ArmazÃ©ns ({datetime.now().strftime('%H:%M:%S')})"
+        snapshot_name = f"Config Frota/Armazéns ({datetime.now().strftime('%H:%M:%S')})"
         user_id = current_user.id
         
         with get_db() as conn:
@@ -705,7 +705,7 @@ def save_fleet_config(project_id: int, req: FleetSaveRequest, current_user: User
             cursor.execute("INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)", (project_id, user_id, 2, snapshot_name, payload))
             conn.commit()
             
-        return {"status": "success", "message": "ConfiguraÃ§Ã£o da frota e armazÃ©ns guardada com sucesso."}
+        return {"status": "success", "message": "Configuração da frota e armazéns guardada com sucesso."}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -717,7 +717,7 @@ async def import_fleet_warehouses(
 ):
     proj = get_projeto(project_id)
     if not proj or (proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False)):
-        raise HTTPException(status_code=403, detail="NÃ£o tem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Não tem permissão para aceder a este projeto.")
         
     try:
         import io
@@ -747,31 +747,31 @@ async def import_fleet_warehouses(
                     return s
             return None
 
-        # 1. Auditoria ArmazÃ©ns
+        # 1. Auditoria Armazéns
         s_wh_name = _find_sheet(['armaz', 'warehouse', 'depot', 'origem'])
         wh_errs = []
         df_wh_audit = pd.DataFrame()
         if not s_wh_name:
-            wh_errs.append("Aba 'ArmazÃ©ns' em falta no ficheiro.")
+            wh_errs.append("Aba 'Armazéns' em falta no ficheiro.")
         else:
             df_wh_audit = pd.read_excel(xls, sheet_name=s_wh_name)
-            c_name = _match_col(df_wh_audit.columns, ['Nome_Armazem', 'Nome_ArmazÃ©m', 'Armazem', 'ArmazÃ©m', 'Warehouse', 'Nome'])
-            c_addr = _match_col(df_wh_audit.columns, ['Morada', 'EndereÃ§o', 'Address', 'Rua', 'Morada_Armazem'])
-            c_cp = _match_col(df_wh_audit.columns, ['CP', 'CÃ³digo Postal', 'Codigo_Postal', 'Postal Code', 'Postal_Code', 'CodPostal'])
+            c_name = _match_col(df_wh_audit.columns, ['Nome_Armazem', 'Nome_Armazém', 'Armazem', 'Armazém', 'Warehouse', 'Nome'])
+            c_addr = _match_col(df_wh_audit.columns, ['Morada', 'Endereço', 'Address', 'Rua', 'Morada_Armazem'])
+            c_cp = _match_col(df_wh_audit.columns, ['CP', 'Código Postal', 'Codigo_Postal', 'Postal Code', 'Postal_Code', 'CodPostal'])
             if not c_name or not c_addr:
-                wh_errs.append("Colunas obrigatÃ³rias em falta (Nome_Armazem ou Morada).")
+                wh_errs.append("Colunas obrigatórias em falta (Nome_Armazem ou Morada).")
             else:
                 for idx, r in df_wh_audit.iterrows():
                     row_num = idx + 2
                     if pd.isna(r.get(c_name)) or str(r.get(c_name)).strip() == "":
-                        wh_errs.append(f"Linha {row_num}: 'Nome_Armazem' nÃ£o pode estar vazio.")
+                        wh_errs.append(f"Linha {row_num}: 'Nome_Armazem' não pode estar vazio.")
                     if pd.isna(r.get(c_addr)) or str(r.get(c_addr)).strip() == "":
-                        wh_errs.append(f"Linha {row_num}: 'Morada' nÃ£o pode estar vazia.")
+                        wh_errs.append(f"Linha {row_num}: 'Morada' não pode estar vazia.")
                     if c_cp and (pd.isna(r.get(c_cp)) or str(r.get(c_cp)).strip() == ""):
-                        wh_errs.append(f"Linha {row_num}: 'CP' nÃ£o pode estar vazio.")
+                        wh_errs.append(f"Linha {row_num}: 'CP' não pode estar vazio.")
         
         audit_grid.append({
-            "sheet": "ArmazÃ©ns",
+            "sheet": "Armazéns",
             "required": True,
             "total_rows": len(df_wh_audit),
             "valid_rows": len(df_wh_audit) if not wh_errs else max(0, len(df_wh_audit) - len(wh_errs)),
@@ -788,19 +788,19 @@ async def import_fleet_warehouses(
             fleet_errs.append("Aba 'Frota' em falta no ficheiro.")
         else:
             df_fl_audit = pd.read_excel(xls, sheet_name=s_fleet_name)
-            c_v = _match_col(df_fl_audit.columns, ['Veiculo', 'VeÃ­culo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
+            c_v = _match_col(df_fl_audit.columns, ['Veiculo', 'Veículo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
             c_cap = _match_col(df_fl_audit.columns, ['Capacidade_KG', 'Capacidade_kg', 'Capacidade (kg)', 'Capacity_KG', 'Peso_Max', 'Capacidade'])
-            c_ini = _match_col(df_fl_audit.columns, ['Hora_Inicio_Turno', 'Horario_Inicio', 'Hora InÃ­cio', 'Start_Time', 'Inicio'])
+            c_ini = _match_col(df_fl_audit.columns, ['Hora_Inicio_Turno', 'Horario_Inicio', 'Hora Início', 'Start_Time', 'Inicio'])
             c_fim = _match_col(df_fl_audit.columns, ['Hora_Fim_Turno', 'Horario_Fim', 'Hora Fim', 'End_Time', 'Fim'])
             if not c_v or not c_cap:
-                fleet_errs.append("Colunas obrigatÃ³rias em falta (Veiculo ou Capacidade_KG).")
+                fleet_errs.append("Colunas obrigatórias em falta (Veiculo ou Capacidade_KG).")
             else:
                 for idx, r in df_fl_audit.iterrows():
                     row_num = idx + 2
                     if pd.isna(r.get(c_v)) or str(r.get(c_v)).strip() == "":
-                        fleet_errs.append(f"Linha {row_num}: 'Veiculo' nÃ£o pode estar vazio.")
+                        fleet_errs.append(f"Linha {row_num}: 'Veiculo' não pode estar vazio.")
                     if pd.isna(r.get(c_cap)):
-                        fleet_errs.append(f"Linha {row_num}: 'Capacidade_KG' nÃ£o pode estar vazia.")
+                        fleet_errs.append(f"Linha {row_num}: 'Capacidade_KG' não pode estar vazia.")
                     if c_ini and (pd.isna(r.get(c_ini)) or str(r.get(c_ini)).strip() == ""):
                         fleet_errs.append(f"Linha {row_num}: 'Hora_Inicio_Turno' vazia.")
                     if c_fim and (pd.isna(r.get(c_fim)) or str(r.get(c_fim)).strip() == ""):
@@ -824,17 +824,17 @@ async def import_fleet_warehouses(
             del_errs.append("Aba 'Entregas' em falta no ficheiro.")
         else:
             df_del_audit = pd.read_excel(xls, sheet_name=s_del_name)
-            c_mor = _match_col(df_del_audit.columns, ['Morada', 'EndereÃ§o', 'Address', 'Rua', 'Morada_Entrega'])
-            c_dcp = _match_col(df_del_audit.columns, ['CP', 'Codigo_Postal', 'CÃ³digo Postal', 'Postal_Code', 'Cod_Postal', 'Postal Code', 'CodPostal'])
+            c_mor = _match_col(df_del_audit.columns, ['Morada', 'Endereço', 'Address', 'Rua', 'Morada_Entrega'])
+            c_dcp = _match_col(df_del_audit.columns, ['CP', 'Codigo_Postal', 'Código Postal', 'Postal_Code', 'Cod_Postal', 'Postal Code', 'CodPostal'])
             if not c_mor or not c_dcp:
-                del_errs.append("Colunas obrigatÃ³rias em falta (Morada ou CP).")
+                del_errs.append("Colunas obrigatórias em falta (Morada ou CP).")
             else:
                 for idx, r in df_del_audit.iterrows():
                     row_num = idx + 2
                     if pd.isna(r.get(c_mor)) or str(r.get(c_mor)).strip() == "":
-                        del_errs.append(f"Linha {row_num}: 'Morada' nÃ£o pode estar vazia.")
+                        del_errs.append(f"Linha {row_num}: 'Morada' não pode estar vazia.")
                     if pd.isna(r.get(c_dcp)) or str(r.get(c_dcp)).strip() == "":
-                        del_errs.append(f"Linha {row_num}: 'CP' nÃ£o pode estar vazio.")
+                        del_errs.append(f"Linha {row_num}: 'CP' não pode estar vazio.")
 
         audit_grid.append({
             "sheet": "Entregas",
@@ -860,7 +860,7 @@ async def import_fleet_warehouses(
                 vt = str(r.get(c_rtag)).strip() if c_rtag and pd.notna(r.get(c_rtag)) else ""
                 et = str(r.get(c_etag)).strip() if c_etag and pd.notna(r.get(c_etag)) else ""
                 if vt and not et and not c_perm:
-                    rules_errs.append(f"Linha {row_num}: Regra sem tag de entrega ou permissÃ£o definida.")
+                    rules_errs.append(f"Linha {row_num}: Regra sem tag de entrega ou permissão definida.")
         audit_grid.append({
             "sheet": "Regras",
             "required": False,
@@ -913,7 +913,7 @@ async def import_fleet_warehouses(
                 dp_val = str(r.get(c_dp)).strip() if c_dp and pd.notna(r.get(c_dp)) else ""
                 if dn_val and dn_val.lower() != 'nan':
                     if not dp_val or dp_val.lower() == 'nan':
-                        dr_errs.append(f"Linha {row_num}: Motorista '{dn_val}' nÃ£o tem PIN/Password definido.")
+                        dr_errs.append(f"Linha {row_num}: Motorista '{dn_val}' não tem PIN/Password definido.")
         audit_grid.append({
             "sheet": "Motoristas e Carros",
             "required": False,
@@ -924,13 +924,13 @@ async def import_fleet_warehouses(
         })
         if dr_errs: has_critical_error = True
 
-        # 8. Auditoria JustificaÃ§Ã£o entregas
+        # 8. Auditoria Justificação entregas
         s_reasons_name = _find_sheet(['justifica', 'motivo', 'reason', 'falha', 'nao entrega', 'recusa'])
         df_reasons_audit = pd.DataFrame()
         if s_reasons_name:
             df_reasons_audit = pd.read_excel(xls, sheet_name=s_reasons_name)
         audit_grid.append({
-            "sheet": "JustificaÃ§Ã£o entregas",
+            "sheet": "Justificação entregas",
             "required": False,
             "total_rows": len(df_reasons_audit),
             "valid_rows": len(df_reasons_audit),
@@ -938,13 +938,13 @@ async def import_fleet_warehouses(
             "errors": []
         })
 
-        # 9. Auditoria InstruÃ§Ãµes
+        # 9. Auditoria Instruções
         s_inst_name = _find_sheet(['instru', 'ajuda', 'help', 'guia'])
         df_inst_audit = pd.DataFrame()
         if s_inst_name:
             df_inst_audit = pd.read_excel(xls, sheet_name=s_inst_name)
         audit_grid.append({
-            "sheet": "InstruÃ§Ãµes",
+            "sheet": "Instruções",
             "required": False,
             "total_rows": len(df_inst_audit),
             "valid_rows": len(df_inst_audit),
@@ -952,23 +952,23 @@ async def import_fleet_warehouses(
             "errors": []
         })
 
-        # SE EXISTIR ERRO CRÃTICO: TUDO-OU-NADA! Interromper sem tocar na base de dados!
+        # SE EXISTIR ERRO CRÍTICO: TUDO-OU-NADA! Interromper sem tocar na base de dados!
         if has_critical_error:
             return {
                 "status": "audit_failed",
-                "message": "Auditoria de ImportaÃ§Ã£o rejeitou o ficheiro devido a erros de validaÃ§Ã£o.",
+                "message": "Auditoria de Importação rejeitou o ficheiro devido a erros de validação.",
                 "audit_grid": audit_grid
             }
 
-        # 1. Sheet: ArmazÃ©ns
+        # 1. Sheet: Armazéns
         sheet_wh = s_wh_name
         wh_rows = []
         if sheet_wh:
             df_wh_raw = df_wh_audit
             if not df_wh_raw.empty:
-                col_wh_name = _match_col(df_wh_raw.columns, ['Nome_Armazem', 'Nome_ArmazÃ©m', 'Armazem', 'ArmazÃ©m', 'Warehouse', 'Nome'])
-                col_wh_addr = _match_col(df_wh_raw.columns, ['Morada', 'EndereÃ§o', 'Address', 'Rua', 'Morada_Armazem'])
-                col_wh_cp = _match_col(df_wh_raw.columns, ['CP', 'CÃ³digo Postal', 'Codigo_Postal', 'Postal Code', 'Postal_Code', 'CodPostal'])
+                col_wh_name = _match_col(df_wh_raw.columns, ['Nome_Armazem', 'Nome_Armazém', 'Armazem', 'Armazém', 'Warehouse', 'Nome'])
+                col_wh_addr = _match_col(df_wh_raw.columns, ['Morada', 'Endereço', 'Address', 'Rua', 'Morada_Armazem'])
+                col_wh_cp = _match_col(df_wh_raw.columns, ['CP', 'Código Postal', 'Codigo_Postal', 'Postal Code', 'Postal_Code', 'CodPostal'])
                 col_wh_loc = _match_col(df_wh_raw.columns, ['Localidade', 'Cidade', 'Concelho', 'Locality', 'City'])
                 col_wh_lat = _match_col(df_wh_raw.columns, ['Latitude', 'Lat', 'lat', 'latitude'])
                 col_wh_lon = _match_col(df_wh_raw.columns, ['Longitude', 'Lon', 'lon', 'longitude', 'lng', 'Lng'])
@@ -1033,19 +1033,19 @@ async def import_fleet_warehouses(
         if sheet_fleet:
             df_fleet_raw = pd.read_excel(xls, sheet_name=sheet_fleet)
             if not df_fleet_raw.empty:
-                col_f_veh = _match_col(df_fleet_raw.columns, ['Veiculo', 'VeÃ­culo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
-                col_f_wh = _match_col(df_fleet_raw.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse', 'Nome_Armazem'])
+                col_f_veh = _match_col(df_fleet_raw.columns, ['Veiculo', 'Veículo', 'Vehicle', 'Nome', 'Matricula', 'Viatura'])
+                col_f_wh = _match_col(df_fleet_raw.columns, ['Armazem', 'Armazém', 'Warehouse', 'Nome_Armazem'])
                 col_f_cap_kg = _match_col(df_fleet_raw.columns, ['Capacidade_KG', 'Capacidade_kg', 'Capacidade (kg)', 'Capacity_KG', 'Peso_Max', 'Capacidade'])
                 col_f_cap_vol = _match_col(df_fleet_raw.columns, ['Capacidade_Vol', 'Capacidade_Volume', 'Capacidade (m3)', 'Capacity_Vol', 'Volume_m3', 'Volume'])
-                col_f_speed = _match_col(df_fleet_raw.columns, ['Velocidade_Media', 'Velocidade_media', 'Velocidade MÃ©dia', 'Speed'])
-                col_f_start = _match_col(df_fleet_raw.columns, ['Hora_Inicio_Turno', 'Horario_Inicio', 'Hora InÃ­cio', 'Start_Time', 'Inicio'])
+                col_f_speed = _match_col(df_fleet_raw.columns, ['Velocidade_Media', 'Velocidade_media', 'Velocidade Média', 'Speed'])
+                col_f_start = _match_col(df_fleet_raw.columns, ['Hora_Inicio_Turno', 'Horario_Inicio', 'Hora Início', 'Start_Time', 'Inicio'])
                 col_f_end = _match_col(df_fleet_raw.columns, ['Hora_Fim_Turno', 'Horario_Fim', 'Hora Fim', 'End_Time', 'Fim'])
                 col_f_cost_km = _match_col(df_fleet_raw.columns, ['Custo_KM', 'Custo KM (â‚¬/km)', 'Custo_km', 'Cost_KM'])
                 col_f_cost_hr = _match_col(df_fleet_raw.columns, ['Custo_Hora', 'Custo Hora (â‚¬/h)', 'Custo_hora', 'Cost_Hour'])
                 col_f_max_deliv = _match_col(df_fleet_raw.columns, ['Max_Entregas', 'Max_Paragens', 'Max Deliveries'])
                 col_f_rules = _match_col(df_fleet_raw.columns, ['Regras', 'Tags', 'Restricoes', 'Rules'])
                 col_f_2v = _match_col(df_fleet_raw.columns, ['2Âª Volta', '2a Volta', '2Âª_Volta', '2a_Volta', '2 Volta', 'Segunda_Volta', 'Segunda Volta'])
-                col_f_regresso = _match_col(df_fleet_raw.columns, ['Regresso_Armazem', 'Regresso_ArmazÃ©m', 'Regresso ao Armazem', 'Regresso ao ArmazÃ©m', 'Retorno_Armazem', 'Retorno ao Deposito', 'Regresso', 'Retorno'])
+                col_f_regresso = _match_col(df_fleet_raw.columns, ['Regresso_Armazem', 'Regresso_Armazém', 'Regresso ao Armazem', 'Regresso ao Armazém', 'Retorno_Armazem', 'Retorno ao Deposito', 'Regresso', 'Retorno'])
                 col_f_driver = _match_col(df_fleet_raw.columns, ['Motorista_Nome', 'Motorista', 'Driver_Name', 'Driver'])
                 col_f_driver_tel = _match_col(df_fleet_raw.columns, ['Motorista_Telemovel', 'Telemovel_Motorista', 'Driver_Phone', 'Contacto_Motorista'])
                 
@@ -1054,7 +1054,7 @@ async def import_fleet_warehouses(
                     if not v_name or v_name == 'nan':
                         v_name = f"Viatura {idx + 1}"
                     
-                    wh_name = str(row[col_f_wh]).strip() if col_f_wh and pd.notna(row[col_f_wh]) else (wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Central")
+                    wh_name = str(row[col_f_wh]).strip() if col_f_wh and pd.notna(row[col_f_wh]) else (wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Central")
                     cap_kg = _clean_coord(row[col_f_cap_kg]) if col_f_cap_kg and pd.notna(row[col_f_cap_kg]) else 1000.0
                     cap_vol = _clean_coord(row[col_f_cap_vol]) if col_f_cap_vol and pd.notna(row[col_f_cap_vol]) else 10.0
                     speed = _clean_coord(row[col_f_speed]) if col_f_speed and pd.notna(row[col_f_speed]) else 50.0
@@ -1064,10 +1064,10 @@ async def import_fleet_warehouses(
                     cost_hr = _clean_coord(row[col_f_cost_hr]) if col_f_cost_hr and pd.notna(row[col_f_cost_hr]) else 12.50
                     max_deliv = int(_clean_coord(row[col_f_max_deliv])) if col_f_max_deliv and pd.notna(row[col_f_max_deliv]) else 30
                     regras_str = str(row[col_f_rules]).strip() if col_f_rules and pd.notna(row[col_f_rules]) else ""
-                    val_2v = str(row[col_f_2v]).strip().lower() if col_f_2v and pd.notna(row[col_f_2v]) else "nÃ£o"
-                    is_2v = "Sim" if val_2v in ['sim', 's', 'yes', 'y', 'true', '1', '2'] else "NÃ£o"
+                    val_2v = str(row[col_f_2v]).strip().lower() if col_f_2v and pd.notna(row[col_f_2v]) else "não"
+                    is_2v = "Sim" if val_2v in ['sim', 's', 'yes', 'y', 'true', '1', '2'] else "Não"
                     val_regresso = str(row[col_f_regresso]).strip().lower() if col_f_regresso and pd.notna(row[col_f_regresso]) else "sim"
-                    is_regresso = "NÃ£o" if val_regresso in ['nÃ£o', 'nao', 'n', 'no', 'false', '0'] else "Sim"
+                    is_regresso = "Não" if val_regresso in ['não', 'nao', 'n', 'no', 'false', '0'] else "Sim"
                     
                     v_obj = FleetVehicle(
                         capacidade_kg=cap_kg,
@@ -1105,7 +1105,7 @@ async def import_fleet_warehouses(
                 col_r_vtag = _match_col(df_rules_raw.columns, ['Tag_Veiculo', 'Tag_Viatura', 'Veiculo_Tag', 'Tag Veiculo'])
                 col_r_perm = _match_col(df_rules_raw.columns, ['Permissao', 'Permitido', 'Status', 'Regra'])
                 col_r_etag = _match_col(df_rules_raw.columns, ['Tag_Entrega', 'Tag_Cliente', 'Entrega_Tag', 'Tag Entrega'])
-                col_r_desc = _match_col(df_rules_raw.columns, ['Descricao', 'DescriÃ§Ã£o', 'Notas', 'Motivo'])
+                col_r_desc = _match_col(df_rules_raw.columns, ['Descricao', 'Descrição', 'Notas', 'Motivo'])
                 
                 for idx, row in df_rules_raw.iterrows():
                     vtag = str(row[col_r_vtag]).strip() if col_r_vtag and pd.notna(row[col_r_vtag]) else ""
@@ -1132,13 +1132,13 @@ async def import_fleet_warehouses(
         if sheet_entregas:
             df_entregas_raw = pd.read_excel(xls, sheet_name=sheet_entregas)
             if not df_entregas_raw.empty:
-                col_e_wh = _match_col(df_entregas_raw.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse', 'Nome_Armazem'])
+                col_e_wh = _match_col(df_entregas_raw.columns, ['Armazem', 'Armazém', 'Warehouse', 'Nome_Armazem'])
                 col_e_code = _match_col(df_entregas_raw.columns, ['Doc_ID', 'Doc ID', 'Documento', 'Codigo_Cliente', 'Cod_Cliente', 'Codigo', 'ID_Original', 'Doc'])
                 col_e_name = _match_col(df_entregas_raw.columns, ['Cliente', 'Nome_Cliente', 'Client_Name', 'Nome', 'Designacao'])
-                col_e_addr = _match_col(df_entregas_raw.columns, ['Morada', 'EndereÃ§o', 'Address', 'Rua', 'Morada_Entrega'])
-                col_e_cp = _match_col(df_entregas_raw.columns, ['CP', 'Codigo_Postal', 'CÃ³digo Postal', 'Postal_Code', 'Cod_Postal', 'Postal Code', 'CodPostal'])
+                col_e_addr = _match_col(df_entregas_raw.columns, ['Morada', 'Endereço', 'Address', 'Rua', 'Morada_Entrega'])
+                col_e_cp = _match_col(df_entregas_raw.columns, ['CP', 'Codigo_Postal', 'Código Postal', 'Postal_Code', 'Cod_Postal', 'Postal Code', 'CodPostal'])
                 col_e_city = _match_col(df_entregas_raw.columns, ['Localidade', 'Cidade', 'Concelho', 'Locality', 'City'])
-                col_e_tel = _match_col(df_entregas_raw.columns, ['Telefone_Cliente', 'Telefone', 'Phone', 'Contacto', 'Telemovel', 'TelemÃ³vel', 'Tel'])
+                col_e_tel = _match_col(df_entregas_raw.columns, ['Telefone_Cliente', 'Telefone', 'Phone', 'Contacto', 'Telemovel', 'Telemóvel', 'Tel'])
                 col_e_weight = _match_col(df_entregas_raw.columns, ['Peso_KG', 'Peso', 'Weight', 'Carga_KG', 'Carga', 'Peso_Total'])
                 col_e_volume = _match_col(df_entregas_raw.columns, ['Volume_M3', 'Volume_m3', 'Volume', 'Capacidade_Vol', 'Volumes'])
                 col_e_j1_start = _match_col(df_entregas_raw.columns, ['Janela1_Inicio', 'Janela_Inicio', 'Janela_1_Inicio', 'Hora_Inicio', 'Inicio', 'Janela_Horaria'])
@@ -1146,7 +1146,7 @@ async def import_fleet_warehouses(
                 col_e_unload = _match_col(df_entregas_raw.columns, ['Tempo_Descarga_Min', 'Tempo_Descarga', 'Tempo_Entrega', 'Unload_Time', 'Tempo'])
                 col_e_op_type = _match_col(df_entregas_raw.columns, ['Tipo_Operacao', 'Tipo', 'Operation', 'Tipo_Doc'])
                 col_e_rules = _match_col(df_entregas_raw.columns, ['Regras', 'Tags', 'Restricoes', 'Rules'])
-                col_e_obs = _match_col(df_entregas_raw.columns, ['Notas_Entrega', 'Notas_Motorista', 'Observacoes', 'ObservaÃ§Ãµes', 'Notas', 'Obs', 'Instrucoes', 'Notas_Condutor', 'InstruÃ§Ãµes'])
+                col_e_obs = _match_col(df_entregas_raw.columns, ['Notas_Entrega', 'Notas_Motorista', 'Observacoes', 'Observações', 'Notas', 'Obs', 'Instrucoes', 'Notas_Condutor', 'Instruções'])
                 col_e_prio = _match_col(df_entregas_raw.columns, ['Prioridade', 'Priority', 'Prio'])
                 col_e_vend = _match_col(df_entregas_raw.columns, ['Vendedor', 'vendedor', 'Comercial', 'Sales_Rep', 'Agente'])
                 col_e_lat = _match_col(df_entregas_raw.columns, ['Latitude', 'Lat', 'lat', 'latitude'])
@@ -1168,7 +1168,7 @@ async def import_fleet_warehouses(
                     e_rules = str(row[col_e_rules]).strip() if col_e_rules and pd.notna(row[col_e_rules]) else ""
                     obs = str(row[col_e_obs]).strip() if col_e_obs and pd.notna(row[col_e_obs]) else ""
                     prio_str = str(row[col_e_prio]).strip() if col_e_prio and pd.notna(row[col_e_prio]) else "Normal"
-                    wh_val = str(row[col_e_wh]).strip() if col_e_wh and pd.notna(row[col_e_wh]) else (wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Central")
+                    wh_val = str(row[col_e_wh]).strip() if col_e_wh and pd.notna(row[col_e_wh]) else (wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Central")
                     
                     lat, lon = 0.0, 0.0
                     if col_e_lat and col_e_lon and pd.notna(row[col_e_lat]) and pd.notna(row[col_e_lon]):
@@ -1221,7 +1221,7 @@ async def import_fleet_warehouses(
                         "Ordem": idx + 1
                     })
 
-        # 5. Sheet: Rotas (Planeamento prÃ©-definido)
+        # 5. Sheet: Rotas (Planeamento pré-definido)
         sheet_rotas = None
         for s in xls.sheet_names:
             sn = _norm_col(s)
@@ -1233,16 +1233,16 @@ async def import_fleet_warehouses(
         if sheet_rotas:
             df_rotas_raw = pd.read_excel(xls, sheet_name=sheet_rotas)
             if not df_rotas_raw.empty:
-                col_rt_wh = _match_col(df_rotas_raw.columns, ['Armazem', 'ArmazÃ©m', 'Warehouse', 'Nome_Armazem'])
-                col_rt_veh = _match_col(df_rotas_raw.columns, ['Rota', 'Veiculo', 'VeÃ­culo', 'Vehicle', 'Route', 'Nome_Veiculo', 'Carro'])
+                col_rt_wh = _match_col(df_rotas_raw.columns, ['Armazem', 'Armazém', 'Warehouse', 'Nome_Armazem'])
+                col_rt_veh = _match_col(df_rotas_raw.columns, ['Rota', 'Veiculo', 'Veículo', 'Vehicle', 'Route', 'Nome_Veiculo', 'Carro'])
                 col_rt_ord = _match_col(df_rotas_raw.columns, ['Ordem', 'Ordem_Paragem', 'Stop_Order', 'Seq', 'Posicao'])
                 col_rt_doc = _match_col(df_rotas_raw.columns, ['ID_Original', 'Doc_ID', 'Doc ID', 'Documento', 'Codigo_Cliente', 'Cod_Cliente', 'Codigo', 'Id', 'Doc'])
                 col_rt_cli = _match_col(df_rotas_raw.columns, ['Cliente', 'Nome_Cliente', 'Client_Name', 'Nome', 'Designacao'])
-                col_rt_addr = _match_col(df_rotas_raw.columns, ['Morada', 'Address', 'Rua', 'EndereÃ§o', 'Morada_Entrega'])
-                col_rt_cp = _match_col(df_rotas_raw.columns, ['CodPostal', 'CP', 'Codigo_Postal', 'CÃ³digo Postal', 'Postal_Code', 'Cod_Postal'])
+                col_rt_addr = _match_col(df_rotas_raw.columns, ['Morada', 'Address', 'Rua', 'Endereço', 'Morada_Entrega'])
+                col_rt_cp = _match_col(df_rotas_raw.columns, ['CodPostal', 'CP', 'Codigo_Postal', 'Código Postal', 'Postal_Code', 'Cod_Postal'])
                 col_rt_loc = _match_col(df_rotas_raw.columns, ['Localidade', 'Cidade', 'City', 'Concelho', 'Locality'])
-                col_rt_tel = _match_col(df_rotas_raw.columns, ['Contacto', 'Telefone_Cliente', 'Telefone', 'Phone', 'Tel', 'Telemovel', 'TelemÃ³vel'])
-                col_rt_win = _match_col(df_rotas_raw.columns, ['Janela_Horaria', 'Janela_HorÃ¡ria', 'Janela', 'Horario', 'Janela_Inicio'])
+                col_rt_tel = _match_col(df_rotas_raw.columns, ['Contacto', 'Telefone_Cliente', 'Telefone', 'Phone', 'Tel', 'Telemovel', 'Telemóvel'])
+                col_rt_win = _match_col(df_rotas_raw.columns, ['Janela_Horaria', 'Janela_Horária', 'Janela', 'Horario', 'Janela_Inicio'])
                 col_rt_arr = _match_col(df_rotas_raw.columns, ['Hora_Chegada_Prevista', 'Chegada_Prevista', 'ETA', 'Hora_Chegada', 'Chegada'])
                 col_rt_dep = _match_col(df_rotas_raw.columns, ['Hora_Saida_Prevista', 'Saida_Prevista', 'ETD', 'Hora_Saida', 'Saida'])
                 col_rt_dist = _match_col(df_rotas_raw.columns, ['Distancia_KM', 'Distancia', 'Distancia_km', 'KM'])
@@ -1255,7 +1255,7 @@ async def import_fleet_warehouses(
                 col_rt_lon = _match_col(df_rotas_raw.columns, ['Longitude', 'Lon', 'lon', 'longitude', 'lng', 'Lng'])
                 col_rt_status = _match_col(df_rotas_raw.columns, ['Status', 'Estado', 'Situacao'])
                 col_rt_vend = _match_col(df_rotas_raw.columns, ['Vendedor', 'vendedor', 'Comercial', 'sales_rep', 'Agente'])
-                col_rt_obs = _match_col(df_rotas_raw.columns, ['ObservaÃ§Ãµes', 'Observacoes', 'Notas_Motorista', 'Notas_Entrega', 'Notas', 'Obs', 'Instrucoes', 'Notas_Condutor'])
+                col_rt_obs = _match_col(df_rotas_raw.columns, ['Observações', 'Observacoes', 'Notas_Motorista', 'Notas_Entrega', 'Notas', 'Obs', 'Instrucoes', 'Notas_Condutor'])
                 
                 # Reverse engineering warehouses from Rotas if missing
                 if not wh_rows:
@@ -1263,7 +1263,7 @@ async def import_fleet_warehouses(
                     if col_rt_wh:
                         unique_whs = [str(w).strip() for w in df_rotas_raw[col_rt_wh].dropna().unique() if str(w).strip()]
                     if not unique_whs:
-                        unique_whs = ["ArmazÃ©m Principal"]
+                        unique_whs = ["Armazém Principal"]
                         
                     for u_wh in unique_whs:
                         wh_rows.append({
@@ -1288,7 +1288,7 @@ async def import_fleet_warehouses(
                         if not v_str or "distribuir" in v_str.lower() or "pendente" in v_str.lower():
                             continue
                         if v_str not in fleet_dict:
-                            veh_wh = wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Principal"
+                            veh_wh = wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Principal"
                             if col_rt_wh:
                                 match_wh = df_rotas_raw[df_rotas_raw[col_rt_veh] == v_val][col_rt_wh].dropna()
                                 if not match_wh.empty:
@@ -1344,7 +1344,7 @@ async def import_fleet_warehouses(
                     addr_val = str(r_row[col_rt_addr]).strip() if col_rt_addr and pd.notna(r_row[col_rt_addr]) else ""
                     cp_val = str(r_row[col_rt_cp]).strip() if col_rt_cp and pd.notna(r_row[col_rt_cp]) else ""
                     loc_val = str(r_row[col_rt_loc]).strip() if col_rt_loc and pd.notna(r_row[col_rt_loc]) else ""
-                    wh_name = str(r_row[col_rt_wh]).strip() if col_rt_wh and pd.notna(r_row[col_rt_wh]) else (wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Principal")
+                    wh_name = str(r_row[col_rt_wh]).strip() if col_rt_wh and pd.notna(r_row[col_rt_wh]) else (wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Principal")
                     
                     p_kg = _clean_coord(r_row[col_rt_cg_kg]) if col_rt_cg_kg and pd.notna(r_row[col_rt_cg_kg]) else 50.0
                     v_m3 = _clean_coord(r_row[col_rt_cg_vol]) if col_rt_cg_vol and pd.notna(r_row[col_rt_cg_vol]) else 0.1
@@ -1462,7 +1462,7 @@ async def import_fleet_warehouses(
                     "Longitude": _clean_coord(d.get("Longitude", 0.0)),
                     "Rota": d.get("Rota", "Por Distribuir"),
                     "Veiculo": d.get("Rota", "Por Distribuir"),
-                    "Armazem": d.get("Armazem", wh_rows[0]["Nome_Armazem"] if wh_rows else "ArmazÃ©m Principal"),
+                    "Armazem": d.get("Armazem", wh_rows[0]["Nome_Armazem"] if wh_rows else "Armazém Principal"),
                     "Ordem": d.get("Ordem", idx + 1),
                     "Ordem_Paragem": d.get("Ordem", idx + 1),
                     "Janela_Horaria": d.get("Janela_Horaria", "08:00 - 18:00"),
@@ -1544,7 +1544,7 @@ async def import_fleet_warehouses(
                         "is_active": 1
                     })
 
-        # 7. Sheet: JustificaÃ§Ã£o entregas
+        # 7. Sheet: Justificação entregas
         sheet_reasons = s_reasons_name
         reasons_list = []
         if sheet_reasons and not df_reasons_audit.empty:
@@ -1587,7 +1587,7 @@ async def import_fleet_warehouses(
         
         payload = serialize_state(state_dict)
         fase_num = 3 if has_routes else 2
-        snapshot_name = f"ImportaÃ§Ã£o GeoRoutePlan ({datetime.now().strftime('%H:%M:%S')})"
+        snapshot_name = f"Importação GeoRoutePlan ({datetime.now().strftime('%H:%M:%S')})"
 
         # =========================================================================
         # 8. PERSISTÃŠNCIA ATÃ“MICA TOTAL (TUDO-OU-NADA EM SQLite)
@@ -1637,7 +1637,7 @@ async def import_fleet_warehouses(
                         d.get("CP", ""), d.get("Localidade", ""), _clean_coord(d.get("Peso_KG", 0.0)),
                         _clean_coord(d.get("Volume_M3", 0.0)), 2, w_s_str,
                         w_e_str, lat_d, lon_d, qual_d, src_d,
-                        d.get("Morada", ""), d.get("Armazem", "ArmazÃ©m Principal"),
+                        d.get("Morada", ""), d.get("Armazem", "Armazém Principal"),
                         d.get("Telefone_Cliente", d.get("Telefone", "")),
                         d.get("Notas_Motorista", d.get("Observacoes", "")),
                         d.get("Vendedor", d.get("vendedor", "")),
@@ -1665,20 +1665,20 @@ async def import_fleet_warehouses(
                         int(getattr(v_data, "max_entregas", 30) or 30),
                         str(getattr(v_data, "motorista_nome", "") or ""),
                         str(getattr(v_data, "motorista_telemovel", "") or ""),
-                        1, "", "", str(getattr(v_data, "segunda_volta", "NÃ£o") or "NÃ£o")
+                        1, "", "", str(getattr(v_data, "segunda_volta", "Não") or "Não")
                     ))
 
             # C. Gravar snapshot completo
             cursor.execute("INSERT INTO snapshots (projeto_id, utilizador_id, fase_atual, nome_snapshot, payload_json) VALUES (?, ?, ?, ?, ?)", 
                            (project_id, current_user.id, fase_num, snapshot_name, payload))
             
-            # Commit atÃ³mico Ãºnico
+            # Commit atómico único
             conn.commit()
             
-        # Verificar armazÃ©ns sem coordenadas
+        # Verificar armazéns sem coordenadas
         wh_needs_geo = [w["Nome_Armazem"] for w in wh_rows if float(w.get("Latitude", 0)) == 0]
         
-        msg = f"Ficheiro validado e importado com sucesso ({len(wh_rows)} armazÃ©ns, {len(fleet_dict)} veÃ­culos, {len(deliveries_list)} entregas georreferenciadas, {len(drivers_list)} motoristas, {len(reasons_list)} motivos de nÃ£o entrega, {len(routes_solution_list)} paragens atribuÃ­das)."
+        msg = f"Ficheiro validado e importado com sucesso ({len(wh_rows)} armazéns, {len(fleet_dict)} veículos, {len(deliveries_list)} entregas georreferenciadas, {len(drivers_list)} motoristas, {len(reasons_list)} motivos de não entrega, {len(routes_solution_list)} paragens atribuídas)."
         if wh_needs_geo:
             msg += f" âš ï¸ AtenÃ§Ã£o: O armazÃ©m '{wh_needs_geo[0]}' precisa de confirmaÃ§Ã£o da morada na aba Frota e ArmazÃ©ns."
             
@@ -1713,13 +1713,13 @@ def simulate_fleet_rule(
 ):
     """
     Simulador interativo de regras para testar compatibilidade entre viaturas e entregas,
-    considerando tags, restriÃ§Ãµes e faixas de CÃ³digo Postal.
+    considerando tags, restrições e faixas de Código Postal.
     """
     proj = get_projeto(project_id)
     if not proj:
-        raise HTTPException(status_code=404, detail="Projeto nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
     if proj["empresa_id"] != current_user.empresa_id and not getattr(current_user, "is_superadmin", False):
-        raise HTTPException(status_code=403, detail="Sem permissÃ£o para aceder a este projeto.")
+        raise HTTPException(status_code=403, detail="Sem permissão para aceder a este projeto.")
 
     from utils.rules_engine import simulate_rule_evaluation
 
