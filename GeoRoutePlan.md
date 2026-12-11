@@ -742,6 +742,44 @@ Em estrita conformidade com as deliberações da **CNPD (Comissão Nacional de P
       - **Deteção Integrada de Outliers e Clientes sem Coordenadas (`utils/agent_spatial_insights.py`)**: Identifica incoerências de código postal (> 35 km) e clientes com falha de geocodificação, gerando cartões com atalho direto `"📍 Corrigir em Georreferenciação"`.
       - **Autonomia Operacional**: Execução direta de comandos em linguagem natural (`[COMANDO:REATRIBUIR]`, `[COMANDO:OTIMIZAR_TODAS_SEQUENCIAS]`, `[COMANDO:REGEORREFERENCIAR]`).
 
+30. **Hardening de Segurança, Sessões, Docker & Modularização (✅ Concluído no Código)**:
+    * **Eliminação de `password_plain` & Migração Automática para `bcrypt`**:
+      - Removida a coluna `password_plain` da tabela `utilizadores` em `database.py` e do modelo `AdminUserItem` em `backend/api/admin_users.py`.
+      - Em `backend/api/auth.py`, logins com hashes legados `SHA-256` são automaticamente convertidos para `bcrypt` na base de dados.
+      - Adicionado suporte dual-mode de sessão (`Authorization: Bearer` e cookie `HttpOnly` `georoute_session`) e endpoint `POST /api/auth/logout`.
+    * **Blindagem da App de Motoristas (`motoristas_webapp`) & Docker**:
+      - Removida a password padrão `"admin123"` em `motoristas_webapp/backend/app.py` (o acesso de gestor só é permitido quando `GEO_MANAGER_PASSWORD` estiver configurada no ambiente).
+      - Adicionada autenticação por token/cookie assinado (`georoute_driver_session`) nos endpoints protegidos e corrigido o `driver_id` no fallback central.
+      - No `docker-compose.yml`, o serviço `driver-app` passou a montar `sqlite_data:/app/data` com `DB_MULTI_PATH`, `DB_GEO_PATH` e `SECRET_KEY`.
+    * **Centralização SQLite, Logging & Modularização**:
+      - Adicionados `get_geo_db_connection()` e `get_geo_db()` em `database.py`; inicialização movida para `lifespan` em `backend/main.py` com `logging` estruturado e ocultação de detalhes internos de erro em produção.
+      - Quota Google API unificada na tabela `consumos_google` do SQLite (`utils/google_routes_engine.py`), removendo escrita concorrente em `usage.json` e `google_api_log.csv`.
+      - Extraídos módulos dedicados: `backend/api/fleet_schemas.py`, `backend/api/fleet_importers.py`, `backend/api/geocoding_tools.py`, `backend/api/solver_jobs.py` e suíte `tests/test_security_and_jobs.py`.
+
+31. **Interface Guiada de Importação em 3 Opções (`ImportWizardCards.tsx`) (✅ Concluído no Código)**:
+    * **Simplificação Visual em `/dashboard/georeferencing`**:
+      - Retirado o termo *"Canónico"* da interface de importação, substituído por **"1. Ficheiro Excel Modelo"** (*"Ficheiro Excel único de 9 abas com toda a informação necessária: Viaturas, Armazéns, Serviços e Regras"*) com botão **"Exportar Modelo Excel (9 Abas)"**.
+      - Adicionados cartões guiados com 3 slots individuais (**Armazéns/Lojas**, **Frota**, **Serviços**) para **2. Ficheiro Alimentar** e **3. Ficheiro de Mobiliário**, com painel de acompanhamento de contadores (`Armazéns/Lojas`, `Viaturas`, `Serviços/Entregas`).
+      - Separados os utilitários rápidos 1-clique de georreferenciação `.txt` (`Mobiliário (J/K & W/X)` e `Alimentar (AA/AB)`) numa faixa secundária discreta.
+
+32. **Solver Assíncrono, LNS Iterativo, Comparação de Estratégias e Aproveitamento Real (✅ Concluído no Código)**:
+    * **Execução Assíncrona & Comparação "Zonas vs. Mínimos KM"**:
+      - Criados os endpoints `POST /api/solver/solve-async`, `POST /api/solver/compare-async`, `GET /api/solver/jobs/{job_id}` e `POST /api/solver/apply-solution` em `backend/api/solver.py` + `StrategyComparisonModal.tsx` no frontend.
+      - Permite calcular em simulação (`dry_run: true`) ambas as estratégias (**Zonas Geográficas** vs. **Mínimos KM**) e escolher a melhor numa tabela comparativa antes de gravar.
+    * **Minimização Rigorosa de Frota, LNS Iterativo (Fases 4 & 4.5) e Guarda Anti-Regressão**:
+      - Penalização fixa por viatura mantida mesmo no modo equilibrado (`BASE_FIXED_COST = 250000`) e desbloqueio do `Relocate 1-0` para rotas de 1 paragem.
+      - Adicionada **Fase 4 (LNS Iterativo por Pares Vizinhos)** e **Fase 4.5 (Dissolução de Micro-Rotas com 1-step ejection)** em `utils/optimization_solver.py` para reduzir viaturas e KM sem nunca introduzir erros.
+      - Adicionada guarda `_safe_resequence_route` em `optimize_all_sequences` e `optimize_single_route` para impedir que *"Ordenar Rotas"* aumente KM ou crie atrasos.
+    * **Métricas de Aproveitamento Real & Zero Custos Inventados**:
+      - Removidos os valores fictícios por defeito (`0.65 €/km` e `12.50 €/h` -> `0.0`) nos importadores e `extract_fleet_dict`, exibindo custos apenas quando configurados.
+      - Implementado o cálculo de **Aproveitamento pelo Gargalo** (`max(% Carga, % Tempo, % Paragens)`) por viatura e na tabela comparativa.
+
+33. **Sincronização Mapa/Tabela, Filtros, Co-Piloto IA e Modo Claro (✅ Concluído no Código)**:
+    * **Consistência Mapa vs. Tabela (`MapComponent.tsx`)**: Alinhado o cálculo de regresso ao armazém com `Hora_Regresso_Armazem` / fator rodoviário `× 1.30`, exibindo KM e hora de fim na tabela do mapa; removidos `backdrop-blur-md` e `animate-pulse` para eliminar bloqueios de renderização no Chrome, e separada a barra superior em fluxo normal para evitar sobreposição.
+    * **Filtros e Seletores com Armazém**: *"Por Distribuir"* visível em todos os armazéns; filtros limpam seleção prévia de rota; seletores `Mover para:` e `⇄ Mover Rota` passam a mostrar o armazém de cada viatura.
+    * **Estabilidade do Co-Piloto IA (`agent.py`, `agent_chat_engine.py`, `AgentChatContext.tsx`)**: Corrigido erro `The truth value of a DataFrame is ambiguous`, envio de `entregas_pendentes_reais` e `viaturas_disponiveis_reais` ao modelo, e alinhamento do payload `new_route` no comando `[COMANDO:REATRIBUIR]`.
+    * **Contraste no Modo Claro**: Corrigidos os banners do Dashboard, modal de lançamento, aviso de carga incompleta e badges `Cap: X Cx` / `Horário Previsto`, além do restauro completo de encoding UTF-8 em `fleet.py`, `fleet_importers.py` e `geocoding.py`.
+
 ---
 
 ## 📋 9. Checklist de Início de Sessão para o Desenvolvedor / Agente
