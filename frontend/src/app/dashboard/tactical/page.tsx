@@ -5245,15 +5245,14 @@ export default function TacticalPage() {
 
                                       .filter((v) => v !== routeName)
 
-                                      .map((v) => (
-
-                                        <option key={v} value={v} className="bg-zinc-900 text-zinc-200">
-
-                                          🚚 Para {v}
-
-                                        </option>
-
-                                      ))}
+                                      .map((v) => {
+                                        const vWh = vehicleMap[v]?.armazem || "";
+                                        return (
+                                          <option key={v} value={v} className="bg-zinc-900 text-zinc-200">
+                                            🚚 Para {v}{vWh ? ` · 🏠 ${vWh}` : ""}
+                                          </option>
+                                        );
+                                      })}
 
                                   </select>
 

@@ -127,13 +127,30 @@ export function AgentChatProvider({ children }: { children: React.ReactNode }) {
     if (cmdReassign) {
       const clientCode = cmdReassign[1].trim();
       const targetVehicle = cmdReassign[2].trim();
+      if (
+        !clientCode ||
+        !targetVehicle ||
+        clientCode === "Pendente_01" ||
+        targetVehicle === "Viatura_Mais_Proxima"
+      ) {
+        const errorMsg: ChatMessage = {
+          id: String(Date.now()),
+          sender: "agent",
+          text: `⚠️ O Co-Piloto não identificou o código exato do cliente ou da viatura (${clientCode} → ${targetVehicle}). Tente indicar o número do Doc_ID ou o nome da viatura.`,
+          isError: true,
+          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        };
+        setMessages((prev) => [...prev, errorMsg]);
+        return;
+      }
       try {
         await apiRequest("/api/solver/reassign", {
           method: "POST",
           body: JSON.stringify({
             project_id: selectedProject.id,
             client_code: clientCode,
-            target_route: targetVehicle,
+            clientName: clientCode,
+            new_route: targetVehicle,
           }),
         });
         const confirmMsg: ChatMessage = {

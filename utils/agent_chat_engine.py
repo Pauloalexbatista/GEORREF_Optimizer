@@ -222,6 +222,30 @@ def run_agent_chat_reasoning(
                 "suggested_actions": actions
             }
 
+    # Lista real de pendentes e viaturas para evitar placeholders inventados
+    pending_details = []
+    if not df_routes.empty and "Rota" in df_routes.columns:
+        pend_df = df_routes[df_routes["Rota"].astype(str).str.lower().isin(["", "por distribuir", "pendente", "nan", "none"])]
+        for _, pr in pend_df.head(10).iterrows():
+            pending_details.append({
+                "Doc_ID": str(pr.get("Doc_ID") or pr.get("ID_Original") or pr.get("id") or ""),
+                "Cliente": str(pr.get("Cliente") or ""),
+                "CP": str(pr.get("CP") or pr.get("CodPostal") or ""),
+                "Armazem": str(pr.get("Armazem") or ""),
+                "Janela": f"{pr.get('Janela_Inicio', '')}-{pr.get('Janela_Fim', '')}",
+            })
+
+    fleet_summary = []
+    if isinstance(fleet_config, dict):
+        counts_by_v = df_routes["Rota"].astype(str).value_counts().to_dict() if (not df_routes.empty and "Rota" in df_routes.columns) else {}
+        for v_name, v_cfg in list(fleet_config.items())[:25]:
+            fleet_summary.append({
+                "viatura": v_name,
+                "armazem": str(v_cfg.get("armazem", "")),
+                "paragens_atuais": int(counts_by_v.get(v_name, 0)),
+                "fim_turno": str(v_cfg.get("horario_fim", "")),
+            })
+
     # Prompt para a IA
     context_summary = {
         "total_entregas": total_stops,
@@ -232,7 +256,8 @@ def run_agent_chat_reasoning(
         "pontos_geograficamente_suspeitos": outliers[:5],
         "pendentes_perto_armazem_menos_15km": clustering.get("near_depot_count", 0),
         "pendentes_longe_armazem": clustering.get("far_depot_count", 0),
-        "amostra_pendentes": clustering.get("near_depot", [])[:3]
+        "entregas_pendentes_reais": pending_details,
+        "viaturas_disponiveis_reais": fleet_summary,
     }
 
     system_prompt = f"""
@@ -247,8 +272,8 @@ DIRETRIZES:
 2. Se houver pontos suspeitos a centenas de km (outliers), aponte os clientes e distâncias e explique que pode ser erro de código postal ou cliente que deve ser retirado desta rota.
 3. Se perguntar sobre janelas ou slots, use as estatísticas fornecidas de manhã vs tarde.
 4. Voc? TEM AUTONOMIA operacional no sistema! NUNCA diga 'como sistema n?o tenho permiss?o' ou 'n?o posso alterar'. Se o gestor solicitar a??es operacionais, confirme que as est? a executar e emita SEMPRE as tags de comando para o sistema executar na base de dados:
-   - Trocar cliente de carro ou colocar em pendente/por distribuir:
-     [COMANDO:REATRIBUIR|CLIENTE:id_ou_nome|VIATURA:nome_da_viatura_ou_Por Distribuir]
+   - Trocar cliente de carro ou colocar em pendente/por distribuir (USE SEMPRE o Doc_ID/Cliente EXATO de entregas_pendentes_reais e o nome EXATO da viatura de viaturas_disponiveis_reais — NUNCA invente nomes como Pendente_01 ou Viatura_Mais_Proxima):
+     [COMANDO:REATRIBUIR|CLIENTE:Doc_ID_exato|VIATURA:nome_exato_da_viatura]
    - Reotimizar / ordenar a sequ?ncia de entregas de todas as viaturas:
      [COMANDO:OTIMIZAR_TODAS_SEQUENCIAS]
    - Corrigir georreferencia??o de cliente:

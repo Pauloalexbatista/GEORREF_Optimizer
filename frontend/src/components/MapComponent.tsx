@@ -850,23 +850,26 @@ export default function MapComponent({
 
   const handleWarehouseChange = (val: string) => {
     setSelectedWarehouse(val);
+    setSelectedRoutes([]);
     setFitTrigger(`wh_${val}_${Date.now()}`);
     onFilterChange?.({
       searchQuery,
       selectedWarehouse: val,
       statusFilter: statusFilter === "with_cargo" ? "active" : statusFilter,
-      selectedRoutes,
+      selectedRoutes: [],
     });
   };
 
   const handleStatusChange = (val: "all" | "with_cargo" | "empty" | "pending" | "late") => {
     setStatusFilter(val);
+    const nextRoutes = val === "pending" ? ["Por Distribuir"] : [];
+    setSelectedRoutes(nextRoutes);
     setFitTrigger(`status_${val}_${Date.now()}`);
     onFilterChange?.({
       searchQuery,
       selectedWarehouse,
       statusFilter: val === "with_cargo" ? "active" : val,
-      selectedRoutes,
+      selectedRoutes: nextRoutes,
     });
   };
 
@@ -1744,8 +1747,8 @@ export default function MapComponent({
         }
       }
 
-      // 2. Warehouse Filter (Strict & Synchronized)
-      if (!isClientInWarehouse(c, selectedWarehouse)) {
+      // 2. Warehouse Filter (Por Distribuir aparece em todos os armazéns)
+      if (!isPendingRoute(c.Rota) && !isClientInWarehouse(c, selectedWarehouse)) {
         return false;
       }
 
@@ -1801,6 +1804,19 @@ export default function MapComponent({
     });
     return { selectedStopsTotalKg: Number(kg.toFixed(2)), selectedStopsTotalVol: Number(vol.toFixed(2)) };
   }, [visibleClients, selectedClientKeys]);
+
+  const vehicleWarehouseMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    (fleet || []).forEach((f) => {
+      const name = String(f.veiculo || "").trim();
+      const wh = String(f.armazem || "").trim();
+      if (name && wh) {
+        map[name] = wh;
+        map[`${name} (Volta 2)`] = wh;
+      }
+    });
+    return map;
+  }, [fleet]);
 
   // Map of client count and kg per vehicle for selects and labels
   const vehicleStatsMap = useMemo(() => {
@@ -2940,9 +2956,10 @@ export default function MapComponent({
                         </option>
                         {vehicles.map((v) => {
                           const stats = vehicleStatsMap.map[v] || { count: 0, kg: 0 };
+                          const whLabel = vehicleWarehouseMap[v] || vehicleWarehouseMap[v.replace(" (Volta 2)", "").trim()] || "";
                           return (
                             <option key={v} value={v}>
-                              🚚 {v} ({stats.count} {stats.count === 1 ? "cliente" : "clientes"}{stats.count === 0 ? " · Vazio" : ` · ${Number(stats.kg || 0).toFixed(2)} kg`})
+                              🚚 {v}{whLabel ? ` · 🏠 ${whLabel}` : ""} ({stats.count} {stats.count === 1 ? "cliente" : "clientes"}{stats.count === 0 ? " · Vazio" : ` · ${Number(stats.kg || 0).toFixed(2)} kg`})
                             </option>
                           );
                         })}
@@ -3093,9 +3110,10 @@ export default function MapComponent({
               </option>
               {vehicles.map((v) => {
                 const stats = vehicleStatsMap.map[v] || { count: 0, kg: 0 };
+                const whLabel = vehicleWarehouseMap[v] || vehicleWarehouseMap[v.replace(" (Volta 2)", "").trim()] || "";
                 return (
                   <option key={v} value={v}>
-                    🚚 {v} ({stats.count} {stats.count === 1 ? "cliente" : "clientes"}{stats.count === 0 ? " · Vazio" : ` · ${Number(stats.kg || 0).toFixed(2)} kg`})
+                    🚚 {v}{whLabel ? ` · 🏠 ${whLabel}` : ""} ({stats.count} {stats.count === 1 ? "cliente" : "clientes"}{stats.count === 0 ? " · Vazio" : ` · ${Number(stats.kg || 0).toFixed(2)} kg`})
                   </option>
                 );
               })}
