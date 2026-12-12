@@ -84,7 +84,6 @@ function FileSlot({
             <span>{file ? "Trocar" : "Escolher"}</span>
             <input
               type="file"
-              accept=".txt,.csv,.tsv"
               disabled={disabled}
               className="hidden"
               onChange={(e) => {
@@ -166,7 +165,6 @@ export default function ImportWizardCards({
               <span>{loading ? "A carregar..." : "+ Selecionar Excel (.xlsx)"}</span>
               <input
                 type="file"
-                accept=".xlsx,.xls,.csv"
                 onChange={onExcelUpload}
                 disabled={loading}
                 className="hidden"
@@ -368,7 +366,6 @@ export default function ImportWizardCards({
             <span>{toolLoadingType === "mobiliario" ? "A georref..." : "Mobiliário (J/K & W/X)"}</span>
             <input
               type="file"
-              accept=".txt,.csv,.tsv"
               onChange={(e) => onGeoreferenceTool(e, "mobiliario")}
               disabled={!!toolLoadingType || loading}
               className="hidden"
@@ -380,7 +377,6 @@ export default function ImportWizardCards({
             <span>{toolLoadingType === "alimentar" ? "A georref..." : "Alimentar (AA/AB)"}</span>
             <input
               type="file"
-              accept=".txt,.csv,.tsv"
               onChange={(e) => onGeoreferenceTool(e, "alimentar")}
               disabled={!!toolLoadingType || loading}
               className="hidden"

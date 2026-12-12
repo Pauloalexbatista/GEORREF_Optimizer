@@ -300,7 +300,6 @@ export default function MapsPage() {
           type="file"
           ref={fileInputRef}
           onChange={handleFileChange}
-          accept=".xlsx,.xls"
           className="hidden"
         />
 

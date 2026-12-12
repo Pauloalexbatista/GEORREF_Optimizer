@@ -1,4 +1,5 @@
 ﻿"""Importadores especializados de Mobiliário, Alimentar e Frota."""
+import io
 import json
 import os
 import re
@@ -17,6 +18,115 @@ from backend.api.fleet_schemas import _clean_coord, _match_col, _norm_col, _pick
 
 DB_GEO_PATH = os.getenv("DB_GEO_PATH", "geocoding.db")
 router = APIRouter()
+
+
+def _extract_tabular_lines(filename: str, raw_bytes: bytes) -> List[str]:
+    """Lê ficheiros de texto tabulado (.txt/.csv/.tsv) ou converte folhas Excel simples (.xlsx/.xls),
+    rejeitando ficheiros binários Excel completos de 9 abas com mensagem clara."""
+    fn_low = (filename or "").lower()
+    is_zip_xlsx = raw_bytes[:4] == b"PK\x03\x04"
+    is_ole_xls = raw_bytes[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+    is_excel = is_zip_xlsx or is_ole_xls or fn_low.endswith((".xlsx", ".xls", ".xlsm"))
+
+    if is_excel:
+        try:
+            excel_file = pd.ExcelFile(io.BytesIO(raw_bytes))
+            sheet_names_low = [s.strip().lower() for s in excel_file.sheet_names]
+            canonical_hits = sum(
+                1 for s in ["armazéns", "armazens", "frota", "entregas", "rotas", "regras"]
+                if s in sheet_names_low
+            )
+            if canonical_hits >= 2:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"O ficheiro '{filename}' é um Excel completo (9 abas). "
+                        "Para o importar, utilize a opção '1. Ficheiro Excel Modelo' (+ Selecionar Excel)."
+                    ),
+                )
+            df = excel_file.parse(sheet_name=0, header=None, dtype=str).fillna("")
+            lines = []
+            for _, row in df.iterrows():
+                vals = [str(v).replace("\r", " ").replace("\n", " ").strip() for v in row.tolist()]
+                if any(vals):
+                    lines.append("\t".join(vals))
+            return lines
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Não foi possível ler o ficheiro Excel '{filename}': {exc}",
+            )
+
+    text = None
+    for enc in ["utf-8-sig", "utf-8", "latin-1", "cp1252"]:
+        try:
+            text = raw_bytes.decode(enc)
+            break
+        except Exception:
+            continue
+    if text is None:
+        text = raw_bytes.decode("utf-8", errors="ignore")
+    return [l.strip("\r\n") for l in text.split("\n") if l.strip()]
+
+
+def _strip_accents_lower(val: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", str(val or ""))
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).lower().strip()
+
+
+def _detect_alimentar_pedidos_format(raw_lines: List[str]) -> str:
+    """Identifica o formato de pedidos Alimentar pelo cabeçalho:
+    - 'eci_cliente': Excel direto do El Corte Inglés (Centro, Fecha Reparto, Tramo, Envío, Pedido...)
+    - 'auchan_017': Excel direto da Auchan (017_*.xlsx: Loja, ID Encomenda, Início do slot de entrega, CP7...)
+    - 'pedidos_interno': Formato tabular padrão (_pedidos.txt).
+    """
+    if not raw_lines:
+        return "pedidos_interno"
+    cols = {_strip_accents_lower(c) for c in raw_lines[0].split("\t")}
+    if "centro" in cols and "tramo" in cols and ("codigo postal" in cols or "direccion" in cols):
+        return "eci_cliente"
+    if "id encomenda" in cols and "cp7" in cols and any("slot de entrega" in c for c in cols):
+        return "auchan_017"
+    return "pedidos_interno"
+
+
+def _normalize_cp_pt(raw_cp: str) -> str:
+    s = re.sub(r"\s+", "", str(raw_cp or "").strip())
+    if re.fullmatch(r"\d{7}", s):
+        return f"{s[:4]}-{s[4:]}"
+    return s
+
+
+def _normalize_hhmm(raw_val: str, default: str) -> str:
+    s = str(raw_val or "").strip()
+    if not s:
+        return default
+    m = re.search(r"(\d{1,2}):(\d{2})", s)
+    if m:
+        return f"{int(m.group(1)):02d}:{int(m.group(2)):02d}"
+    if re.fullmatch(r"\d{4}", s):
+        return f"{s[:2]}:{s[2:]}"
+    return default
+
+
+def _normalize_date_str(raw_val: str) -> str:
+    s = str(raw_val or "").strip()
+    if not s:
+        return ""
+    if re.fullmatch(r"\d{8}", s):
+        return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    if "/" in s:
+        p = s.split(" ")[0].split("/")
+        if len(p) == 3:
+            return f"{p[2]}-{p[1]}-{p[0]}" if len(p[2]) == 4 else f"{p[0]}-{p[1]}-{p[2]}"
+    if "-" in s:
+        p = s.split(" ")[0].split("-")
+        if len(p) == 3 and len(p[2]) == 4:
+            return f"{p[2]}-{p[1]}-{p[0]}"
+        return s.split(" ")[0]
+    return s
 
 @router.post("/import-mobiliario/{project_id}")
 async def import_mobiliario_files(
@@ -89,8 +199,7 @@ async def import_mobiliario_files(
 
         for f in files:
             content_bytes = await f.read()
-            text = _decode_file(content_bytes)
-            raw_lines = [l.strip("\r\n") for l in text.split("\n") if l.strip()]
+            raw_lines = _extract_tabular_lines(f.filename or "", content_bytes)
             if not raw_lines:
                 continue
 
@@ -601,8 +710,7 @@ async def import_alimentar_files(
 
         for f in files:
             content_bytes = await f.read()
-            text = _decode_file(content_bytes)
-            raw_lines = [l.strip("\r\n") for l in text.split("\n") if l.strip()]
+            raw_lines = _extract_tabular_lines(f.filename or "", content_bytes)
             if not raw_lines:
                 continue
 
@@ -610,8 +718,12 @@ async def import_alimentar_files(
             fn = f.filename if f.filename else ""
             fn_low = fn.lower()
             num_cols = len(first_cols)
+            detected_pedidos_fmt = _detect_alimentar_pedidos_format(raw_lines)
 
-            if "loja" in fn_low or "store" in fn_low or "armaz" in fn_low or num_cols == 10 or (num_cols >= 8 and num_cols <= 15 and "nome_armazem" in raw_lines[0].lower()):
+            if detected_pedidos_fmt in ("eci_cliente", "auchan_017"):
+                file_pedidos_lines = raw_lines
+                pedidos_filename = fn
+            elif "loja" in fn_low or "store" in fn_low or "armaz" in fn_low or num_cols == 10 or (num_cols >= 8 and num_cols <= 15 and "nome_armazem" in raw_lines[0].lower()):
                 file_lojas_lines = raw_lines
             elif "frota" in fn_low or "fleet" in fn_low or (num_cols >= 30 and num_cols <= 34):
                 file_fleet_lines = raw_lines
@@ -817,47 +929,127 @@ async def import_alimentar_files(
             if len(active_f_whs) == 1:
                 default_pedidos_wh = list(active_f_whs)[0]
 
-        for s_idx, line in enumerate(file_pedidos_lines):
+        pedidos_fmt = _detect_alimentar_pedidos_format(file_pedidos_lines)
+        col_map: Dict[str, int] = {}
+        data_lines = file_pedidos_lines
+        if pedidos_fmt in ("eci_cliente", "auchan_017") and file_pedidos_lines:
+            col_map = {_strip_accents_lower(c): i for i, c in enumerate(file_pedidos_lines[0].split("\t"))}
+            data_lines = file_pedidos_lines[1:]
+
+        def _col(parts: List[str], *names: str) -> str:
+            for name in names:
+                idx = col_map.get(name)
+                if idx is not None and idx < len(parts):
+                    return parts[idx].strip()
+            return ""
+
+        for s_idx, line in enumerate(data_lines):
             parts = line.split("\t")
-            if len(parts) < 25:
-                continue
+            phone = ""
+            notes = ""
+            wh_hints: List[str] = []
+            lat, lon = 0.0, 0.0
 
-            raw_date = parts[1].strip() if len(parts) > 1 else ""
+            if pedidos_fmt == "eci_cliente":
+                if len(parts) < 10:
+                    continue
+                raw_date = _col(parts, "fecha reparto")
+                centro = _col(parts, "centro")
+                tramo = _col(parts, "tramo")
+                t_parts = tramo.split("-") if "-" in tramo else []
+                j1_start = _normalize_hhmm(t_parts[0], "08:00") if len(t_parts) >= 1 else "08:00"
+                j1_end = _normalize_hhmm(t_parts[1], "20:00") if len(t_parts) >= 2 else "20:00"
+                doc_id = _col(parts, "pedido") or _col(parts, "envio") or f"ECI-{s_idx + 1}"
+                nome = _col(parts, "nome")
+                apelido = _col(parts, "apelido")
+                cli_name = f"{nome} {apelido}".strip() or doc_id
+                addr = re.sub(r"\s+", " ", _col(parts, "direccion")).strip()
+                cp = _normalize_cp_pt(_col(parts, "codigo postal"))
+                loc = _col(parts, "localidad") or _col(parts, "concelho")
+                phone = re.sub(r"\s+", "", _col(parts, "tlm"))
+                cx_frio = int(_parse_flt(_col(parts, "b.frio")))
+                cx_cong = int(_parse_flt(_col(parts, "b.congelado")))
+                cx_amb = (
+                    int(_parse_flt(_col(parts, "b.otro")))
+                    + int(_parse_flt(_col(parts, "b.origenes")))
+                    + int(_parse_flt(_col(parts, "b.normales")))
+                )
+                b_totales = int(_parse_flt(_col(parts, "b.totales")))
+                if cx_amb == 0 and b_totales > (cx_frio + cx_cong):
+                    cx_amb = b_totales - cx_frio - cx_cong
+                total_cx = b_totales if b_totales > 0 else (cx_amb + cx_frio + cx_cong)
+                unload_min = 15
+                s_rules = ""
+                if centro == "140":
+                    wh_hints.extend(["lisboa", "lx", "140"])
+                elif centro == "142":
+                    wh_hints.extend(["porto", "gaia", "142"])
+                wh_hints.extend([centro, _col(parts, "distrito"), pedidos_filename])
+
+            elif pedidos_fmt == "auchan_017":
+                if len(parts) < 15:
+                    continue
+                loja = _col(parts, "loja")
+                raw_date = _col(parts, "data da entrega da encomenda")
+                doc_id = _col(parts, "id encomenda") or f"AUC-{s_idx + 1}"
+                cli_name = _col(parts, "nome do cliente") or doc_id
+                addr = re.sub(r"\s+", " ", _col(parts, "morada de entrega/descarga")).strip()
+                cp = _normalize_cp_pt(_col(parts, "cp7"))
+                loc = _col(parts, "localidade")
+                phone = re.sub(r"\s+", "", _col(parts, "telemovel do cliente"))
+                j1_start = _normalize_hhmm(_col(parts, "inicio do slot de entrega"), "08:00")
+                j1_end = _normalize_hhmm(_col(parts, "fim do slot de entrega"), "20:00")
+                cx_amb = int(_parse_flt(_col(parts, "volumes por ambiente (ambiente)")))
+                cx_frio = int(_parse_flt(_col(parts, "volumes por ambiente (refrigerado)")))
+                cx_cong = int(_parse_flt(_col(parts, "volumes por ambiente (congelado)")))
+                total_cx = cx_amb + cx_frio + cx_cong
+                unload_min = 15
+                s_rules = _col(parts, "area de entrega")
+                ref_pts = _col(parts, "pontos de referencia")
+                obs = _col(parts, "comentarios/observacoes")
+                notes = " | ".join([x for x in [ref_pts, obs] if x])
+                gps_raw = _col(parts, "coordenadas gps")
+                if gps_raw and "," in gps_raw:
+                    try:
+                        g_lat, g_lon = gps_raw.split(",", 1)
+                        lat = float(g_lat.strip().replace(",", "."))
+                        lon = float(g_lon.strip().replace(",", "."))
+                    except Exception:
+                        lat, lon = 0.0, 0.0
+                wh_hints.extend([loja, s_rules, loc, pedidos_filename])
+
+            else:
+                if len(parts) < 25:
+                    continue
+                raw_date = parts[1].strip() if len(parts) > 1 else ""
+                s_rules = parts[6].strip() if len(parts) > 6 else ""
+                doc_id = parts[32].strip() if len(parts) > 32 and parts[32].strip() else parts[0].strip()
+                cli_name = parts[21].strip() if len(parts) > 21 and parts[21].strip() else doc_id
+                addr = parts[22].strip() if len(parts) > 22 else ""
+                cp = parts[23].strip() if len(parts) > 23 else ""
+                loc = parts[24].strip() if len(parts) > 24 else ""
+                lon_str = parts[26].strip() if len(parts) > 26 else ""
+                lat_str = parts[27].strip() if len(parts) > 27 else ""
+                j1_start = parts[28].strip() if len(parts) > 28 and parts[28].strip() else "08:00"
+                j1_end = parts[29].strip() if len(parts) > 29 and parts[29].strip() else "20:00"
+                unload_min = _parse_time_min(parts[30]) if len(parts) > 30 else 15
+                cx_amb = int(_parse_flt(parts[3])) if len(parts) > 3 and parts[3].strip() else 0
+                cx_frio = int(_parse_flt(parts[4])) if len(parts) > 4 and parts[4].strip() else 0
+                cx_cong = int(_parse_flt(parts[5])) if len(parts) > 5 and parts[5].strip() else 0
+                total_cx = cx_amb + cx_frio + cx_cong
+                if lat_str and lon_str:
+                    try:
+                        lat = float(lat_str.replace(",", "."))
+                        lon = float(lon_str.replace(",", "."))
+                    except Exception:
+                        pass
+                wh_hints.extend([s_rules, loc, pedidos_filename])
+
             if raw_date and not detected_service_date:
-                if "/" in raw_date:
-                    d_p = raw_date.split("/")
-                    if len(d_p) == 3:
-                        detected_service_date = f"{d_p[2]}-{d_p[1]}-{d_p[0]}"
-                else:
-                    detected_service_date = raw_date
+                detected_service_date = _normalize_date_str(raw_date)
 
-            s_rules = parts[6].strip() if len(parts) > 6 else ""
-            doc_id = parts[32].strip() if len(parts) > 32 and parts[32].strip() else parts[0].strip()
-            cli_name = parts[21].strip() if len(parts) > 21 and parts[21].strip() else doc_id
-            addr = parts[22].strip() if len(parts) > 22 else ""
-            cp = parts[23].strip() if len(parts) > 23 else ""
-            loc = parts[24].strip() if len(parts) > 24 else ""
-
-            lon_str = parts[26].strip() if len(parts) > 26 else ""
-            lat_str = parts[27].strip() if len(parts) > 27 else ""
-
-            j1_start = parts[28].strip() if len(parts) > 28 and parts[28].strip() else "08:00"
-            j1_end = parts[29].strip() if len(parts) > 29 and parts[29].strip() else "20:00"
-            unload_min = _parse_time_min(parts[30]) if len(parts) > 30 else 15
-            cx_amb = int(_parse_flt(parts[3])) if len(parts) > 3 and parts[3].strip() else 0
-            cx_frio = int(_parse_flt(parts[4])) if len(parts) > 4 and parts[4].strip() else 0
-            cx_cong = int(_parse_flt(parts[5])) if len(parts) > 5 and parts[5].strip() else 0
-            total_cx = cx_amb + cx_frio + cx_cong
             weight = 0.0
             volume = 0.0
-
-            lat, lon = 0.0, 0.0
-            if lat_str and lon_str:
-                try:
-                    lat = float(lat_str.replace(",", "."))
-                    lon = float(lon_str.replace(",", "."))
-                except Exception:
-                    pass
 
             if lat == 0.0 and lon == 0.0 and (addr or cp):
                 try:
@@ -870,7 +1062,7 @@ async def import_alimentar_files(
                     pass
 
             qual = 1 if (lat != 0.0 and lon != 0.0) else 99
-            matched_wh = find_matching_warehouse_name([s_rules, loc, pedidos_filename], wh_rows)
+            matched_wh = find_matching_warehouse_name([h for h in wh_hints if h], wh_rows)
             wh_name = matched_wh if matched_wh else default_pedidos_wh
 
             d_entry = {
@@ -885,8 +1077,8 @@ async def import_alimentar_files(
                 "Localidade": loc,
                 "Latitude": lat,
                 "Longitude": lon,
-                "Telefone_Cliente": "",
-                "Telefone": "",
+                "Telefone_Cliente": phone,
+                "Telefone": phone,
                 "Peso_KG": weight,
                 "Peso": weight,
                 "Volume_M3": volume,
@@ -905,8 +1097,8 @@ async def import_alimentar_files(
                 "Tempo_Descarga_Min": unload_min,
                 "Tipo_Operacao": "ENTREGA",
                 "Regras": s_rules,
-                "Notas_Motorista": "",
-                "Observacoes": "",
+                "Notas_Motorista": notes,
+                "Observacoes": notes,
                 "Prioridade": "Normal",
                 "Vendedor": "",
                 "Rota": "Por Distribuir",
@@ -1065,8 +1257,7 @@ async def import_fleet_file_only(
 
         for f in files:
             content_bytes = await f.read()
-            text_file = _decode_file(content_bytes)
-            raw_lines = [l.strip("\r\n") for l in text_file.split("\n") if l.strip()]
+            raw_lines = _extract_tabular_lines(f.filename or "", content_bytes)
             if not raw_lines:
                 continue
 

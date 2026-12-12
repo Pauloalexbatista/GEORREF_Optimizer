@@ -950,7 +950,6 @@ export default function FleetPage() {
                   <span>{importingFleet ? "A importar..." : "+ Importar Ficheiro Frota (.txt)"}</span>
                   <input
                     type="file"
-                    accept=".txt,.csv,.tsv"
                     onChange={handleImportFleetOnly}
                     disabled={importingFleet || loading}
                     className="hidden"
