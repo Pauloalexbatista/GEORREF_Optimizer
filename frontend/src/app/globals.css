@@ -103,6 +103,21 @@ html.light .text-zinc-600 {
   color: #475569 !important;
 }
 
+html.light .text-emerald-200,
+html.light .text-emerald-300 {
+  color: #065f46 !important;
+}
+
+html.light .text-rose-200,
+html.light .text-rose-300 {
+  color: #9f1239 !important;
+}
+
+html.light .text-amber-200,
+html.light .text-amber-300 {
+  color: #92400e !important;
+}
+
 /* Specific button text protections in light mode */
 html.light button.text-white,
 html.light .bg-emerald-600,
